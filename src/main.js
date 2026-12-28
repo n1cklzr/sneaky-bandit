@@ -25,7 +25,8 @@ const fresh = () => ({ coins: 0, up: {}, rounds: 0, best: 0, mute: false, stars:
 if (!saved.lv && saved.best > 0) save.lv[0] = 1; // players from before there were levels keep everything and start at night 2
 const set = save.set = { q: 'auto', music: .8, sfx: .8, shake: 1, eco: 0, left: 0, fps: 0, ...save.set }; // the settings menu
 if (set.auto !== undefined && Date.now() - (set.autoAt || 0) > 3 * 864e5) delete set.auto; // give the nicer picture another chance now and then
-const store = () => Platform.save(save);
+let base = save.coins; const store = () => { base = save.coins; Platform.save(save); };
+Platform.onOther(d => { const { set: _, ...o } = d, mine = save.coins - base; Object.assign(save, o); save.up = { ...NOUP, ...save.up }; base = d.coins; save.coins = d.coins + mine; if (S && S.mode === 'menu') ui.menuInfo(); }); // the game is open in a second tab: both use one wallet
 
 /* ---------- picture ---------- */
 let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: matchMedia('(pointer:coarse)').matches || (set.q === 'auto' ? set.auto : set.q) !== 0, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('load').innerHTML = '<p class="sorry">Oh no! This browser cannot draw 3D pictures.<br>Update your browser or turn on "hardware acceleration" in its settings.</p>'; throw e; }
@@ -325,19 +326,20 @@ const leave = fn => { ui.hideResults(); if (S.story) { const k = S.story; S.stor
 // between two nights is the only place for an ad, and never before the player has had a few nights of fun; nothing can be pressed until it is over
 /* ---------- playing with friends ---------- */
 const ringTo = () => { stashRing.position.set(STASH.x, .04, STASH.z); lights.setStash(STASH.x, STASH.z); };
-const WHY = { nobody: 'No party with that code. Check the letters!', offline: 'No connection. Check your internet and try again.', blocked: 'Could not reach your friend. Try another Wi-Fi or mobile data.', full: 'That party is full. 4 raccoons is the limit!', old: 'You two have different versions. Both reload the page!', gone: 'The party is over: the host left.' };
+const WHY = { nobody: 'No party with that code. Check the letters!', offline: 'No connection. Check your internet and try again.', blocked: 'Could not reach your friend. Try another Wi-Fi or mobile data.', full: 'That party is full. 4 raccoons is the limit!', old: 'You two have different versions. Both reload the page!', gone: 'The party is over: the host left. You keep your coins!' };
 const pg = { scene, P, coon, tower, fx, foes, get S() { return S; }, get time() { return time; }, sees, thing, trash, calm, basePoint, grab, drop, slurp, shove, value: () => value(), noise: (...a) => noise(...a), say: (t, d) => ui.say(t, d), shake: v => { shake = Math.max(shake, v); }, touch: () => input.touch, id: () => ++lootId,
   worth, item: i => ui.item(i), twist: (id, late) => ui.twist(id, late), snap: () => camPos.set(P.x, 0, P.z), refresh: () => ui.pile(value(), tower.items.length, tower.load, null, st),
   tint: c => coon.tint(c?.[1], c?.[2]), emptied() { for (const l of tower.items) { trash(l); save.seen[l.type] = (save.seen[l.type] || 0) + 1; } tower.reset(); ui.pile(0, 0, 0, null, st); },
   limp(dt) { coon.root.position.set(P.x, .55, P.z); coon.update(dt, { speed: 0, run: 0, load: 0, stress: 1, panic: 1, mode: 'caught' }); coon.root.position.y = .55; },
   begin(l, plan, then) { if (ui.inMenu) ui.shut(); else ui.sheet(null); if (paused) pause(false); ui.pause(false); ui.travel(l, () => { if (!team) return; if (!MAP || MAP.id !== l.place.id) place(l.place.id); newRound(l, plan); then(); last = performance.now(); }); },
-  over(coins, win) { S.mode = 'rest'; S.endT = 0; if (tower.items.length) pg.emptied(); P.out = P.hid = P.slip = 0; arrow.visible = false; save.coins += coins; store(); ui.pause(false); Platform.gameplayStop(); if (win) { fx.confetti(P.x, 1.5, P.z); Platform.happy(); } } };
+  earn(v, quiet) { save.coins += v; if (!quiet) store(); }, // yours at once, whatever happens to the party
+  over(win) { S.mode = 'rest'; S.endT = 0; if (tower.items.length) pg.emptied(); P.out = P.hid = P.slip = 0; arrow.visible = false; store(); ui.pause(false); Platform.gameplayStop(); if (win) { fx.confetti(P.x, 1.5, P.z); Platform.happy(); } } };
 async function partyOpen(code) { // code = join that party, nothing = start one
   if (team) partyClose(true); if (S.mode !== 'menu') { if (paused) pause(false); ui.hideResults(); menu(); } if (!save.nick) { save.nick = randomName(); store(); }
   const t = team = new Party(pg, { name: save.nick, hat: save.hat, gold: !!save.sk.master }, { state: q => { if (team === q) { ui.party(q); if (q.net && q.phase !== 'busy') Platform.room(q.code, q.people < 4); } }, board: (L, tw) => ui.board(L, tw), left: why => { if (team === t) { partyClose(); ui.party(null, WHY[why] || WHY.offline); } } });
   ui.party(t); const n = await Platform.name(); if (team !== t) return; if (n) t.me.name = n; t.open(code);
 }
-function partyClose(quiet) { const t = team; if (!t) return; team = null; if (t.net) t.close(); else t.tidy(); ringTo(); ui.item(null); ui.twist(null); Platform.room(null); ui.board(null); ui.tags([]); ui.pause(false); if (S.mode !== 'menu') menu(); else if (!quiet) ui.sheet(null); }
+function partyClose(quiet) { const t = team; if (!t) return; team = null; store(); if (t.net) t.close(); else t.tidy(); ringTo(); ui.item(null); ui.twist(null); Platform.room(null); ui.board(null); ui.tags([]); ui.pause(false); if (S.mode !== 'menu') menu(); else if (!quiet) ui.sheet(null); }
 // the host's game keeps running while the host looks at another tab
 try { new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)']))).onmessage = () => { if (!document.hidden || !team || !S || S.mode === 'menu' || hold) return; const t = performance.now(), d = Math.min(.1, (t - last) / 1000); if (d < .015) return; last = t; for (let i = 0, n = Math.ceil(d * 60); i < n; i++) step(d / n); }; } catch { /* then it waits */ }
 

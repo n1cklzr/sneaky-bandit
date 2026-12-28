@@ -36,6 +36,8 @@ export const Platform = {
   load() { if (cloud) return mem; try { return JSON.parse(localStorage.getItem(KEY)) || mem; } catch { return mem; } },
   save(data) { mem = data; const t = JSON.stringify(data); if (cloud) try { sdk.data.setItem(KEY, t); return; } catch { /* below */ } try { localStorage.setItem(KEY, t); } catch { /* private mode */ } },
 
+  onOther(fn) { addEventListener('storage', e => { if (cloud || e.key !== KEY || !e.newValue) return; try { fn(JSON.parse(e.newValue)); } catch { /* not ours */ } }); }, // another tab saved something
+
   onMute(fn) { muteListeners.push(fn); fn(this.muted); },
 
   // Called between nights. Always resolves, ad or no ad, so the game can never get stuck here.

@@ -31,7 +31,7 @@ function special(id, r, p, h, name) {
 }
 export function daily(save) { let s = 7; for (const c of today()) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const r = seeded(s); r(); r(); const open = PLACES.filter((_, p) => placeOpen(save, p)).length; const p = Math.floor(r() * open); return special('daily', r, p, clamp((p * 5 + 3) / 24), 'Daily heist'); }
 // a round with friends: p = which place, w = the weather
-export const rumble = (p, w = '') => make('rumble', p, N('Raccoon Rumble', [0], ['want'], { w, men: ['s', 'p', 's', 'p', 's'][p], dogs: [1, 0, 1, 0, 1][p], cams: w === 'dark' ? 0 : [0, 1, 1, 1, 1][p], lasers: w === 'dark' ? 0 : [0, 0, 1, 1, 1][p], vac: [0, 1, 0, 1, 0][p] }), .3, { n: 0 });
+export const rumble = (p, w = '') => make('rumble', p, N('Raccoon Rumble', [0], ['want'], { w, pay: 1, men: ['s', 'p', 's', 'p', 's'][p], dogs: [1, 0, 1, 0, 1][p], cams: w === 'dark' ? 0 : [0, 1, 1, 1, 1][p], lasers: w === 'dark' ? 0 : [0, 0, 1, 1, 1][p], vac: [0, 1, 0, 1, 0][p] }), .3, { n: 0 });
 export const endless = save => special('endless', Math.random, Math.floor(Math.random() * 5), clamp(.5 + save.stars * .08), `Endless night ${save.stars + 1}`);
 
 /* ---------- missions ---------- */
