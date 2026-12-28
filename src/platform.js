@@ -1,6 +1,7 @@
 // The ONLY place that talks to the outside world: saving, mute, ads, "the player is playing" signals.
 // On CrazyGames all of it goes through their SDK (v3, loaded by the page in the CrazyGames build). Everywhere else the game simply works without it.
-const KEY = 'raccoon-save-1', wait = ms => new Promise(r => setTimeout(r, ms));
+// a new number = everybody starts over (the old save stays on the device, untouched); only settings and the name come along
+const KEY = 'raccoon-save-2', OLD = 'raccoon-save-1', keep = t => { const o = JSON.parse(t); return o && { ...(o.set && { set: o.set }), ...(o.nick && { nick: o.nick }), ...(o.mute && { mute: o.mute }) }; }, wait = ms => new Promise(r => setTimeout(r, ms));
 let sdk = null, mem = null, cloud = false, ad = null, adOn = false, siteMute = false, loading = true, want = false, playing = false;
 const muteListeners = [], tell = () => muteListeners.forEach(f => f(Platform.muted));
 const call = f => { if (!sdk) return; try { const r = f(sdk); if (r && r.catch) r.catch(() => {}); return r; } catch { /* the game never stops because of the website around it */ } };
@@ -13,7 +14,7 @@ export const Platform = {
     const S = window.CrazyGames && window.CrazyGames.SDK; if (!S) return;
     try { if (await Promise.race([S.init().then(() => 1), wait(7000)]) !== 1 || S.environment === 'disabled') return; } catch { return; }
     sdk = S; call(s => s.game.loadingStart());
-    try { mem = JSON.parse(S.data.getItem(KEY)); cloud = true; } catch { /* progress saving is not switched on in the developer portal: save in the browser */ }
+    try { mem = JSON.parse(S.data.getItem(KEY)) || keep(S.data.getItem(OLD)); cloud = true; } catch { /* progress saving is not switched on in the developer portal: save in the browser */ }
     const type = call(s => s.user.systemInfo.device.type); if (type) this.touch = type !== 'desktop';
     const heed = g => { siteMute = !!(g && g.muteAudio); tell(); }; call(s => { s.game.addSettingsChangeListener(heed); heed(s.game.settings); });
   },
@@ -33,7 +34,7 @@ export const Platform = {
   link(code) { return (sdk && call(s => s.game.inviteLink({ party: code }))) || location.origin + location.pathname + '?party=' + code; },
   async name() { if (!sdk) return ''; try { const u = await Promise.race([sdk.user.getUser(), wait(2500)]); return (u && u.username) || ''; } catch { return ''; } },
 
-  load() { if (cloud) return mem; try { return JSON.parse(localStorage.getItem(KEY)) || mem; } catch { return mem; } },
+  load() { if (cloud) return mem; try { return JSON.parse(localStorage.getItem(KEY)) || mem || keep(localStorage.getItem(OLD)); } catch { return mem; } },
   save(data) { mem = data; const t = JSON.stringify(data); if (cloud) try { sdk.data.setItem(KEY, t); return; } catch { /* below */ } try { localStorage.setItem(KEY, t); } catch { /* private mode */ } },
 
   onOther(fn) { addEventListener('storage', e => { if (cloud || e.key !== KEY || !e.newValue) return; try { fn(JSON.parse(e.newValue)); } catch { /* not ours */ } }); }, // another tab saved something
