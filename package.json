@@ -1,0 +1,15 @@
+{
+  "name": "raccoon-overload",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "^6.0.1",
+    "@fontsource/lilita-one": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.170.0"
+  }
+}
