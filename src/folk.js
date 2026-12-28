@@ -50,6 +50,7 @@ export class Raccoon {
     for (let i = 0; i < R.length; i++) { const seg = grp(t, 0, i ? .05 : 0, i ? -.185 : -.05), g = G(), q = R[i], c = i % 2 ? MASK : (i === 6 ? MASK : 0xc3cade); g.ball(q, q, .165, c, 0, 0, -.06, { ws: 16, hs: 12 }); seg.add(g.mesh(1)); this.tail.push(seg); t = seg; }
     this.t = Math.random() * 9; this.phase = 0; this.blink = 2; this.turnV = 0; this.lastRy = 0; this.dance = 0; this.wide = 0; this.packY = 1.05;
   }
+  goldTail() { if (this.gold) return; this.gold = true; const R = [.11, .17, .22, .255, .26, .23, .15]; this.tail.forEach((seg, i) => { for (const c of [...seg.children]) if (c.isMesh) seg.remove(c); const g = G(), q = R[i]; g.ball(q, q, .165, i % 2 ? 0xd98a12 : 0xffc93c, 0, 0, -.06, { ws: 16, hs: 12, gloss: 1 }); seg.add(g.mesh(1)); }); }
   // s: { speed, run 0..1, load, stress, panic, mode: 'play'|'dance'|'caught', lookX, lookZ }
   update(dt, s) {
     this.t += dt; const t = this.t, mv = clamp(s.speed / 1.2), run = s.run, B = this.body, sneak = mv * (1 - run);
@@ -88,18 +89,25 @@ export class Raccoon {
 }
 
 /* ================= DOG ================= */
+export const DOGS = {
+  beagle: { C: 0xe0a060, W: 0xfff3df, D: 0x7a4a34, collar: 0x3e8ef0 },
+  poodle: { C: 0xffb3d0, W: 0xfff0f6, D: 0xff8fbc, collar: 0xffd35c, puff: 0xffd9e8 },
+  poodle2: { C: 0xbfd0ff, W: 0xf4f7ff, D: 0x9fb4f5, collar: 0xff7ac0, puff: 0xe4ebff },
+  royal: { C: 0x6a5a78, W: 0xe9dff0, D: 0x4a3d58, collar: 0xffbe1a },
+};
 export class Dog {
-  constructor() {
-    const r = this.root = new THREE.Group(), b = this.body = grp(r, 0, .42, 0), C = 0xe0a060, W = 0xfff3df, D = 0x7a4a34;
-    this.torso = part(b, g => { g.ball(.3, .28, .46, C, 0, 0, -.05, { ws: 24, hs: 18, paint: (x, y, z) => y < -.08 || z > .28 ? W : (Math.hypot(x - .15, z + .2) < .17 && y > 0 ? D : C) }).torus(.2, .05, 0x3e8ef0, 0, .13, .34, { r: [.5, 0, 0], ts: 20 }).ball(.06, .07, .03, 0xffd35c, 0, -.06, .47, { gloss: 1, ws: 10, hs: 8 }); });
+  constructor(look = 'beagle') { const K = DOGS[look];
+    const r = this.root = new THREE.Group(), b = this.body = grp(r, 0, .42, 0), { C, W, D, puff } = K;
+    this.torso = part(b, g => { g.ball(.3, .28, .46, C, 0, 0, -.05, { ws: 24, hs: 18, paint: (x, y, z) => y < -.08 || z > .28 ? W : (Math.hypot(x - .15, z + .2) < .17 && y > 0 ? D : C) }).torus(.2, .05, K.collar, 0, .13, .34, { r: [.5, 0, 0], ts: 20 }).ball(.06, .07, .03, 0xffd35c, 0, -.06, .47, { gloss: 1, ws: 10, hs: 8 }); });
     this.head = part(b, g => {
       g.ball(.29, .26, .26, C, 0, .1, .08, { ws: 28, hs: 20, paint: (x, y, z) => Math.abs(x) < .055 && z > 0 ? W : (Math.hypot(x + .13, y - .16) < .11 && z > .1 ? D : C) }).ball(.19, .14, .17, W, 0, .02, .29).ball(.075, .055, .05, INK, 0, .1, .455, { gloss: 1 }).ball(.08, .1, .06, W, -.1, -.03, .37).ball(.08, .1, .06, W, .1, -.03, .37);
       for (const s of [-1, 1]) g.ball(.035, .045, .025, INK, s * .125, .19, .305, { gloss: 1, ws: 10, hs: 8 });
+      if (puff) { g.ball(.24, .2, .22, puff, 0, .38, .02, { ws: 14, hs: 10 }); for (const [x, y, z] of [[.14, .34, .1], [-.14, .34, .1], [0, .5, .02]]) g.ball(.13, .12, .13, puff, x, y, z, { ws: 10, hs: 8 }); }
     }, 0, .24, .42);
     this.jaw = part(this.head, g => g.ball(.12, .05, .12, W, 0, 0, .07).ball(.055, .02, .11, 0xff7d8f, 0, .035, .1), 0, -.09, .26);
-    this.ears = [-1, 1].map(s => part(this.head, g => g.ball(.07, .17, .1, D, 0, -.13, 0), s * .25, .25, .05));
-    this.legs = [[-.17, .24], [.17, .24], [-.17, -.32], [.17, -.32]].map(([x, z]) => part(r, g => g.cap(.075, .12, C, 0, -.12, 0).ball(.085, .06, .11, W, 0, -.27, .03), x, .33, z));
-    this.tail = part(b, g => g.cap(.05, .2, C, 0, .12, 0).ball(.055, .055, .055, W, 0, .25, 0), 0, .12, -.45); this.t = Math.random() * 9; this.ph = 0; this.barkT = 0;
+    this.ears = [-1, 1].map(s => part(this.head, g => g.ball(puff ? .12 : .07, .17, puff ? .13 : .1, puff || D, 0, -.13, 0), s * .25, .25, .05));
+    this.legs = [[-.17, .24], [.17, .24], [-.17, -.32], [.17, -.32]].map(([x, z]) => part(r, g => g.cap(.075, .12, C, 0, -.12, 0).ball(.085, .06, .11, W, 0, -.27, .03).ball(puff ? .13 : .01, puff ? .1 : .01, puff ? .13 : .01, puff || C, 0, -.18, 0, { ws: 10, hs: 8 }), x, .33, z));
+    this.tail = part(b, g => g.cap(.05, .2, C, 0, .12, 0).ball(puff ? .13 : .055, puff ? .13 : .055, puff ? .13 : .055, puff || W, 0, .25, 0), 0, .12, -.45); this.t = Math.random() * 9; this.ph = 0; this.barkT = 0;
   }
   bark() { this.barkT = .28; }
   update(dt, s) { // s: {speed, sleep 0..1, happy}
@@ -113,26 +121,41 @@ export class Dog {
 }
 
 /* ================= OWNER ================= */
+export const PEOPLE = {
+  grandpa: { A: 0x7fb2ff, W: 0xf4f8ff, SK: 0xffc39a, hat: 'cap', cap: 0x7a56d8, mo: 0x8a4a2c, shoe: 0xff9fc0, bunny: 1, striped: 1, bed: 0xff8f7a },
+  guard: { A: 0x3f5fb0, W: 0x3f5fb0, SK: 0xe8a878, hat: 'police', cap: 0x2f4690, mo: 0x3a2a28, shoe: 0x2a2440, leg: 0x2c3a70, badge: 1, bed: 0x3f5fb0 },
+  lady: { A: 0xff8fc0, W: 0xffe3ef, SK: 0xffcfae, hat: 'curlers', cap: 0xffc93c, shoe: 0xffffff, bunny: 1, striped: 1, bed: 0xffffff },
+  keeper: { A: 0x5a9f7a, W: 0x5a9f7a, SK: 0xc98a62, hat: 'police', cap: 0x3f7a5c, mo: 0xe8e2ee, shoe: 0x2a2440, leg: 0x3a4a58, badge: 1, bed: 0x5a9f7a },
+  count: { A: 0x8a3fc0, W: 0xa45ad8, SK: 0xffd2b4, hat: 'crown', cap: 0xffbe1a, mo: 0x2a2440, thin: 1, shoe: 0xffd35c, fur: 1, bed: 0xffd35c },
+  royal: { A: 0xd8385c, W: 0xd8385c, SK: 0xffc39a, hat: 'bear', cap: 0x2a2440, mo: 0x8a4a2c, shoe: 0x2a2440, leg: 0x2c2a50, badge: 1, bed: 0xd8385c },
+};
 export class Owner {
-  constructor() {
-    const r = this.root = new THREE.Group(), b = this.body = grp(r, 0, .62, 0), SK = 0xffc39a, A = 0x7fb2ff, W = 0xf4f8ff;
-    const stripes = (x, y) => Math.sin(y * 34) > 0 ? A : W;
-    this.torso = part(b, g => { g.lathe([[0, -.12], [.32, -.12], [.47, .05], [.5, .25], [.43, .5], [.3, .74], [.17, .86], [0, .88]], A, 0, 0, 0, { rs: 30, paint: (x, y, z) => z > .1 && Math.abs(x) < .035 ? 0xffffff : W }); }); 
+  constructor(look = 'grandpa') {
+    const K = PEOPLE[look], r = this.root = new THREE.Group(), b = this.body = grp(r, 0, .62, 0), { SK, A, W } = K, LG = K.leg || A;
+    const stripes = K.striped ? (x, y) => Math.sin(y * 34) > 0 ? A : W : () => A, legs = K.striped ? stripes : () => LG;
+    this.torso = part(b, g => { g.lathe([[0, -.12], [.32, -.12], [.47, .05], [.5, .25], [.43, .5], [.3, .74], [.17, .86], [0, .88]], A, 0, 0, 0, { rs: 30, paint: (x, y, z) => K.leg && y < .08 ? LG : z > .1 && Math.abs(x) < .035 ? 0xffffff : W }); }); 
     // crisp stripes: thin rings round the belly
-    { const g = G(); for (const [y, q] of [[.0, .425], [.16, .493], [.32, .49], [.48, .437], [.63, .37]]) g.cyl(q - .012, q + .004, .085, A, 0, y - .04, 0, { rs: 30 }); for (const y of [.12, .3, .47]) g.ball(.035, .035, .03, 0xffd35c, 0, y, .5 - Math.max(0, y - .2) * .28, { ws: 8, hs: 6 }); this.torso.add(g.mesh()); }
+    if (K.badge) { const g = G(); g.cyl(.478, .47, .1, 0x2a2440, 0, .06, 0, { rs: 28 }).box(.16, .11, .05, 0xffd35c, 0, .055, .46, { rad: .02, gloss: .8 }).cyl(.09, .09, .04, 0xffd35c, .2, .52, .38, { c: 1, r: [Math.PI / 2 - .35, 0, 0], rs: 6, gloss: 1 }).box(.1, .26, .04, 0x1f2a50, 0, .42, .45, { rad: .02, r: [-.25, 0, 0] }); for (const s of [-1, 1]) g.box(.2, .05, .16, 0xffd35c, s * .3, .7, 0, { rad: .02, r: [0, 0, -s * .5] }); this.torso.add(g.mesh()); }
+    else if (K.fur) { const g = G(); for (let i = 0; i < 12; i++) { const a = i * .5236; g.ball(.12, .1, .12, i % 2 ? 0xffffff : 0xf2eaf6, Math.cos(a) * .3, .72, Math.sin(a) * .26, { ws: 9, hs: 7 }); } g.torus(.47, .035, 0xffd35c, 0, .12, 0, { r: [Math.PI / 2, 0, 0], ts: 28 }).ball(.08, .08, .05, 0x4fd0ff, 0, .55, .42, { gloss: 1.2 }); this.torso.add(g.mesh()); }
+    else { const g = G(); for (const [y, q] of [[.0, .425], [.16, .493], [.32, .49], [.48, .437], [.63, .37]]) g.cyl(q - .012, q + .004, .085, A, 0, y - .04, 0, { rs: 30 }); for (const y of [.12, .3, .47]) g.ball(.035, .035, .03, 0xffd35c, 0, y, .5 - Math.max(0, y - .2) * .28, { ws: 8, hs: 6 }); this.torso.add(g.mesh()); }
     this.head = part(b, g => {
       g.ball(.3, .3, .28, SK, 0, .2, .02, { ws: 24, hs: 18 }).ball(.085, .1, .1, 0xffa27d, 0, .17, .3).ball(.07, .08, .05, SK, -.3, .19, 0).ball(.07, .08, .05, SK, .3, .19, 0).ball(.07, .05, .03, 0xff9f8c, -.18, .11, .24).ball(.07, .05, .03, 0xff9f8c, .18, .11, .24);
-      for (const s of [-1, 1]) g.ball(.14, .065, .07, 0x8a4a2c, s * .1, .075, .285, { r: [0, 0, s * -.35] }).ball(.05, .035, .04, 0x8a4a2c, s * .23, .035, .25, { r: [0, 0, s * .5] });
-      g.lathe([[.315, .3], [.325, .36], [.26, .5], [.14, .64]], 0x7a56d8, 0, 0, 0, { rs: 22 }).torus(.3, .055, 0xffffff, 0, .34, 0, { r: [Math.PI / 2, 0, 0], ts: 22 });
+      if (K.mo) for (const s of [-1, 1]) K.thin ? g.cap(.022, .16, K.mo, s * .12, .1, .3, { r: [0, 0, s * -1.2] }).torus(.05, .02, K.mo, s * .22, .17, .27, { arc: Math.PI * 1.2, r: [0, 0, s > 0 ? -1.6 : 1.6], ts: 10 }) : g.ball(.14, .065, .07, K.mo, s * .1, .075, .285, { r: [0, 0, s * -.35] }).ball(.05, .035, .04, K.mo, s * .23, .035, .25, { r: [0, 0, s * .5] });
+      else g.ball(.075, .035, .03, 0xe8436f, 0, .06, .285);
+      if (K.hat === 'cap') g.lathe([[.315, .3], [.325, .36], [.26, .5], [.14, .64]], K.cap, 0, 0, 0, { rs: 22 }).torus(.3, .055, 0xffffff, 0, .34, 0, { r: [Math.PI / 2, 0, 0], ts: 22 });
+      if (K.hat === 'police') g.cyl(.3, .29, .12, 0x1f2a50, 0, .33, 0, { rs: 24 }).cyl(.4, .32, .16, K.cap, 0, .44, 0, { rs: 26 }).ball(.38, .07, .38, K.cap, 0, .6, 0).ball(.24, .03, .17, 0x1b1530, 0, .345, .27, { gloss: .6 }).cyl(.065, .065, .04, 0xffd35c, 0, .5, .36, { c: 1, r: [Math.PI / 2, 0, 0], rs: 6, gloss: 1 });
+      if (K.hat === 'curlers') { g.ball(.33, .27, .3, K.cap, 0, .34, -.05, { ws: 20, hs: 14 }); for (let i = 0; i < 7; i++) { const a = -1.35 + i * .45; g.cyl(.075, .075, .2, i % 2 ? 0x6fd6ff : 0xff6fae, Math.sin(a) * .29, .46 + Math.cos(a) * .1, .12, { c: 1, r: [0, 0, Math.PI / 2 - a * .6], rs: 12 }); } g.cyl(.075, .075, .24, 0xff6fae, 0, .62, -.08, { c: 1, r: [0, 0, Math.PI / 2], rs: 12 }).ball(.13, .13, .13, K.cap, -.29, .1, -.1).ball(.13, .13, .13, K.cap, .29, .1, -.1); }
+      if (K.hat === 'crown') { const o = { gloss: 1 }; g.ball(.31, .16, .29, K.mo, 0, .32, -.03).cyl(.27, .25, .14, K.cap, 0, .42, 0, { ...o, rs: 24 }).ball(.2, .12, .2, 0xb02f55, 0, .56, 0); for (let i = 0; i < 7; i++) { const a = i * .8976 + 1.57; g.add(new THREE.ConeGeometry(.07, .18, 8), K.cap, { p: [Math.cos(a) * .24, .63, Math.sin(a) * .24], ...o }).ball(.035, .035, .035, 0xff4f7d, Math.cos(a) * .245, .73, Math.sin(a) * .245, { ...o, ws: 8, hs: 6 }); } g.torus(.085, .014, 0xffd35c, .11, .26, .3, { ts: 18, gloss: 1 }); }
+      if (K.hat === 'bear') g.ball(.31, .4, .3, K.cap, 0, .6, -.02, { ws: 20, hs: 14 }).torus(.3, .02, 0xffd35c, 0, .12, .04, { r: [.3, 0, 0], ts: 24 });
     }, 0, .84, .02);
-    this.capTip = part(this.head, g => g.add(new THREE.ConeGeometry(.15, .42, 14), 0x7a56d8, { p: [0, .17, 0] }).ball(.09, .09, .09, 0xffffff, 0, .4, 0), 0, .6, 0); this.capTip.rotation.z = -1;
+    this.capTip = K.hat === 'cap' ? part(this.head, g => g.add(new THREE.ConeGeometry(.15, .42, 14), K.cap, { p: [0, .17, 0] }).ball(.09, .09, .09, 0xffffff, 0, .4, 0), 0, .6, 0) : new THREE.Group(); this.capTip.rotation.z = -1;
     this.eyes = [-1, 1].map(s => { const e = grp(this.head, s * .11, .26, .265), g = G(); g.ball(.06, .07, .03, 0xffffff, 0, 0, 0, { glow: .5 }).ball(.03, .038, .02, INK, 0, 0, .025, { ws: 10, hs: 8 }); const m = g.mesh(); m.castShadow = false; e.add(m); return e; });
     this.lids = [-1, 1].map(s => { const g = G(); g.torus(.05, .013, INK, s * .11, .27, .285, { arc: Math.PI, r: [0, 0, Math.PI], ts: 10 }); const m = g.mesh(); m.castShadow = false; this.head.add(m); return m; });
-    this.brows = [-1, 1].map(s => { const q = grp(this.head, s * .12, .355, .285), g = G(); g.cap(.026, .1, 0x8a4a2c, 0, 0, 0, { r: [0, 0, Math.PI / 2] }); q.add(g.mesh()); return q; });
+    this.brows = [-1, 1].map(s => { const q = grp(this.head, s * .12, .355, .285), g = G(); g.cap(.026, .1, K.mo || 0xc98a3c, 0, 0, 0, { r: [0, 0, Math.PI / 2] }); q.add(g.mesh()); return q; });
     const arm = s => part(b, g => g.cap(.105, .3, A, 0, -.18, 0, { paint: stripes }).ball(.095, .1, .095, SK, 0, -.42, 0), s * .4, .62, 0); this.armL = arm(-1); this.armR = arm(1);
     this.torch = part(this.armR, g => g.cyl(.055, .055, .3, 0x3a3560, 0, -.46, .18, { c: 1, r: [Math.PI / 2, 0, 0] }).cyl(.1, .06, .12, 0xffd35c, 0, -.46, .38, { c: 1, r: [Math.PI / 2, 0, 0] }).cyl(.085, .085, .02, 0xfff7cf, 0, -.46, .45, { c: 1, r: [Math.PI / 2, 0, 0], glow: 1 }));
-    const leg = s => part(r, g => { g.cap(.13, .26, A, 0, -.2, 0, { paint: stripes }).ball(.16, .11, .23, 0xff9fc0, 0, -.45, .07).ball(.03, .03, .02, INK, 0, -.41, .285, { ws: 6, hs: 5 }); for (const e of [-1, 1]) g.ball(.035, .1, .03, 0xff9fc0, e * .06, -.32, .12, { r: [-.4, 0, -e * .25], ws: 8, hs: 6 }); }, s * .19, .56, 0); this.legL = leg(-1); this.legR = leg(1);
-    { const g = G(); g.box(1.3, .34, 1.9, 0xff8f7a, 0, 0, 0, { rad: .16 }).box(1.32, .36, .3, 0xffffff, 0, 0, -.85, { rad: .13 }); this.blanket = g.mesh(); this.blanket.visible = false; }
+    const leg = s => part(r, g => { g.cap(.13, .26, LG, 0, -.2, 0, { paint: legs }).ball(.16, .11, .23, K.shoe, 0, -.45, .07); if (K.bunny) g.ball(.03, .03, .02, INK, 0, -.41, .285, { ws: 6, hs: 5 }); if (K.bunny) for (const e of [-1, 1]) g.ball(.035, .1, .03, K.shoe, e * .06, -.32, .12, { r: [-.4, 0, -e * .25], ws: 8, hs: 6 }); }, s * .19, .56, 0); this.legL = leg(-1); this.legR = leg(1);
+    { const g = G(); g.box(1.3, .34, 1.9, K.bed, 0, 0, 0, { rad: .16 }).box(1.32, .36, .3, 0xffffff, 0, 0, -.85, { rad: .13 }); this.blanket = g.mesh(); this.blanket.visible = false; }
     this.t = Math.random() * 9; this.ph = 0;
   }
   update(dt, s) { // s: {speed, sleep 0..1, lie, angry 0..1, look, caught}

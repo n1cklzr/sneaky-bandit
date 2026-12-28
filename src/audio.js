@@ -1,6 +1,6 @@
 // All sound is made by the computer itself: no files to download.
 import { clamp } from './geo.js';
-let ac = null, master, sfx, music, wet, noiseBuf, muted = false, next = 0, stepN = 0, tension = 0, chase = 0, playing = false, rainG = null, wantRain = false;
+let ac = null, master, sfx, music, wet, noiseBuf, muted = false, next = 0, stepN = 0, tension = 0, chase = 0, playing = false, key = 0, rainG = null, wantRain = false;
 const now = () => ac.currentTime;
 
 export const Sound = {
@@ -19,6 +19,7 @@ export const Sound = {
   mute(v) { muted = v; if (ac) master.gain.setTargetAtTime(v ? 0 : .8, now(), .03); },
   hidden(h) { if (ac) h ? ac.suspend() : ac.resume().catch(() => {}); },
   duck(on) { if (ac) { music.gain.setTargetAtTime(on ? .15 : .42, now(), .1); } },
+  key(k) { key = k; }, // every place plays the tune a bit higher or lower
   mood(t, c, on) { tension = t; chase = c; playing = on; },
   rain(on) { if (!ac) { wantRain = on; return; } wantRain = on; if (on && !rainG) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(); rainG = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = .4; rainG.gain.value = 0; s.connect(f); f.connect(rainG); rainG.connect(master); s.start(); } if (rainG) rainG.gain.setTargetAtTime(on ? .09 : 0, now(), .5); },
   play(name, v = 1, p = 1) { if (ac && ac.state === 'running' && !muted && v > .02 && S[name]) S[name](now(), v, p); },
@@ -40,14 +41,14 @@ const S = {
   grab: (t, v, p) => { tone(t, 380 * p, 720 * p, .09, .25 * v, 'triangle'); tone(t + .09, 760 * p, 1140 * p, .13, .22 * v, 'triangle'); hiss(t, .12, .1 * v, 'highpass', 2500); },
   land: (t, v, p) => { tone(t, 300 * p, 170 * p, .09, .3 * v, 'triangle'); hiss(t, .04, .16 * v, 'lowpass', 1500); },
   squeak: (t, v) => { tone(t, 750, 1500, .09, .22 * v, 'square'); tone(t + .1, 1450, 800, .12, .18 * v, 'square'); },
-  bark: (t, v) => { for (const d of [0, .19]) { voice(t + d, 330, 170, .13, 1.1 * v, 650, 1300, 380, 900); hiss(t + d, .09, .3 * v, 'bandpass', 900, 1.5); } },
-  yip: (t, v) => { voice(t, 480, 720, .13, .8 * v, 900, 1900); voice(t + .16, 520, 800, .15, .8 * v, 900, 1900); },
+  bark: (t, v, p) => { for (const d of [0, .19]) { voice(t + d, 330 * p, 170 * p, .13, 1.1 * v, 650, 1300, 380, 900); hiss(t + d, .09, .3 * v, 'bandpass', 900, 1.5); } },
+  yip: (t, v, p) => { voice(t, 480 * p, 720 * p, .13, .8 * v, 900, 1900); voice(t + .16, 520 * p, 800 * p, .15, .8 * v, 900, 1900); },
   whine: (t, v) => voice(t, 420, 620, .4, .5 * v, 700, 1500),
-  snore: (t, v) => { hiss(t, .95, .5 * v, 'bandpass', 170, 3, 330, sfx, .5); for (let i = 0; i < 15; i++) tone(t + .1 + i * .052, 74, 66, .05, .3 * v * Math.sin(i / 14 * 3.1), 'sawtooth'); hiss(t + 1.25, .8, .16 * v, 'bandpass', 1300, 5, 600, sfx, .2); tone(t + 1.3, 720, 480, .55, .035 * v, 'sine', sfx, .15); },
+  snore: (t, v, p) => { hiss(t, .95, .5 * v, 'bandpass', 170 * p, 3, 330 * p, sfx, .5); for (let i = 0; i < 15; i++) tone(t + .1 + i * .052, 74 * p, 66 * p, .05, .3 * v * Math.sin(i / 14 * 3.1), 'sawtooth'); hiss(t + 1.25, .8, .16 * v, 'bandpass', 1300, 5, 600, sfx, .2); tone(t + 1.3, 720, 480, .55, .035 * v, 'sine', sfx, .15); },
   dogsnore: (t, v) => { hiss(t, .5, .4 * v, 'bandpass', 420, 4, 620, sfx, .25); hiss(t + .75, .45, .18 * v, 'bandpass', 900, 5, 500, sfx, .12); },
-  huh: (t, v) => voice(t, 125, 235, .42, 1.6 * v, 620, 1100, 700, 1500),
-  hey: (t, v) => { voice(t, 215, 300, .16, 1.9 * v, 480, 1900); voice(t + .15, 300, 170, .36, 1.9 * v, 500, 2000, 350, 2300); },
-  hmph: (t, v) => { voice(t, 135, 100, .24, 1.3 * v, 380, 900); voice(t + .32, 110, 85, .4, 1.1 * v, 330, 800); },
+  huh: (t, v, p) => voice(t, 125 * p, 235 * p, .42, 1.6 * v, 620, 1100, 700, 1500),
+  hey: (t, v, p) => { voice(t, 215 * p, 300 * p, .16, 1.9 * v, 480, 1900); voice(t + .15, 300 * p, 170 * p, .36, 1.9 * v, 500, 2000, 350, 2300); },
+  hmph: (t, v, p) => { voice(t, 135 * p, 100 * p, .24, 1.3 * v, 380, 900); voice(t + .32, 110 * p, 85 * p, .4, 1.1 * v, 330, 800); },
   alert: (t, v) => { for (const f of [523, 622, 880]) tone(t, f, f, .42, .13 * v, 'sawtooth'); tone(t, 98, 98, .5, .35 * v, 'triangle'); },
   coin: (t, v, p) => { tone(t, 988 * p, 988 * p, .07, .15 * v, 'square'); tone(t + .06, 1319 * p, 1319 * p, .22, .13 * v, 'square'); },
   buy: (t, v) => { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * .06, f, f, .22, .2 * v, 'triangle')); hiss(t + .2, .35, .1 * v, 'highpass', 5000); },
@@ -64,11 +65,23 @@ const S = {
   disco: (t, v, p) => { tone(t, 120, 45, .12, .6 * v); tone(t, 523 * p, 523 * p, .1, .14 * v, 'square'); tone(t + .12, 784 * p, 784 * p, .1, .12 * v, 'square'); hiss(t + .24, .05, .2 * v, 'highpass', 7000); },
   oink: (t, v) => { voice(t, 210, 330, .1, 1.2 * v, 700, 1500); voice(t + .13, 260, 180, .16, 1.2 * v, 600, 1300); },
   star: (t, v) => [784, 988, 1319].forEach((f, i) => tone(t + i * .08, f, f, .25, .18 * v, 'triangle')),
+  meow: (t, v, p) => { voice(t, 480 * p, 700 * p, .16, 1.3 * v, 500, 1700, 950, 1900); voice(t + .15, 700 * p, 420 * p, .38, 1.3 * v, 950, 1900, 480, 1000); },
+  dash: (t, v) => { hiss(t, .26, .5 * v, 'bandpass', 700, 1, 3400, sfx, .03); tone(t, 260, 880, .16, .16 * v, 'triangle'); },
+  box: (t, v, p) => { hiss(t, .09, .7 * v, 'lowpass', 900 * p); tone(t, 170 * p, 90, .12, .5 * v); hiss(t + .1, .06, .4 * v, 'bandpass', 1500 * p, 1.5); },
+  slow: (t, v) => { tone(t, 880, 110, 1.1, .2 * v, 'sine', sfx, .05); tone(t, 1320, 165, 1.1, .1 * v, 'triangle', sfx, .05); hiss(t, 1, .2 * v, 'lowpass', 3000, 1, 200, sfx, .1); },
+  throw: (t, v) => { hiss(t, .22, .4 * v, 'bandpass', 900, 1.2, 2600, sfx, .08); tone(t, 420, 900, .18, .1 * v, 'sine'); },
+  beep: (t, v, p) => tone(t, 1250 * p, 1250 * p, .08, .13 * v, 'square'),
+  hum: (t, v) => { tone(t, 95, 100, .3, .14 * v, 'sawtooth', sfx, .06); tone(t, 1900, 2100, .12, .03 * v, 'sine'); },
+  zap: (t, v) => { for (let i = 0; i < 7; i++) tone(t + i * .035, R(500, 2400), R(200, 900), .05, .16 * v, 'sawtooth'); hiss(t, .3, .5 * v, 'highpass', 2500); for (let i = 0; i < 4; i++) { tone(t + .3 + i * .24, 940, 940, .11, .17 * v, 'square'); tone(t + .42 + i * .24, 700, 700, .11, .17 * v, 'square'); } },
+  vac: (t, v) => { hiss(t, .62, .22 * v, 'bandpass', 520, 1.4, 560, sfx, .1); tone(t, 118, 118, .6, .1 * v, 'sawtooth', sfx, .1); },
+  tick: (t, v, p) => { tone(t, 1500 * p, 1300 * p, .03, .2 * v, 'square'); hiss(t, .02, .3 * v, 'highpass', 3500); },
+  fanfare: (t, v) => { [[0, 392], [.13, 523], [.26, 659], [.42, 784], [.68, 659], [.8, 1047]].forEach(([d, f]) => { for (const m of [1, 1.005, .5]) tone(t + d, f * m, f * m, .34, .11 * v, 'sawtooth', sfx, .02); }); for (const f of [523, 659, 784, 1047]) tone(t + .82, f, f, 1.2, .09 * v, 'triangle'); hiss(t + .8, .9, .18 * v, 'highpass', 5500); },
+  learn: (t, v) => { [523, 622, 784, 932, 1047, 1568].forEach((f, i) => tone(t + i * .055, f, f, .3, .17 * v, 'triangle')); hiss(t + .2, .6, .12 * v, 'highpass', 6000, 1, 9000, sfx, .2); },
   whoosh: (t, v) => hiss(t, .3, .22 * v, 'bandpass', 500, 1.2, 2200, sfx, .12),
 };
 
 /* ---------- music: a sneaky plucked bass. More instruments and speed join in as the noise goes up ---------- */
-const N = n => 55 * Math.pow(2, n / 12);
+const N = n => 55 * Math.pow(2, (n + key) / 12);
 const BASS = [[0, , , 3, , , 5, , 6, , 5, , 3, , , ,], [0, , , 3, , , 5, , 10, , 9, , 6, , 5, ,], [5, , , 8, , , 10, , 11, , 10, , 8, , , ,], [7, , 6, , 5, , 3, , 0, , , , -2, , -1, ,]];
 const MEL = [[, , , , 24, , 27, , , 30, , 29, , , , ,], [, , , , , , , , 27, , 24, , , 22, , ,], [, , , , 29, , 32, , , 35, , 34, , , , ,], [31, , , 30, , , 29, , , 27, , , 24, , , ,]];
 function pluck(t, f, v, out = music) { tone(t, f, f, .28, v, 'triangle', out); tone(t, f * 2, f * 2, .1, v * .35, 'square', out); hiss(t, .015, v * .4, 'highpass', 1800, 1, 1800, out); }

@@ -13,6 +13,8 @@ export class Tower {
   get height() { let h = 0; for (const i of this.items) h += i.def.h; return h; }
   push(it) { const n = this.items.length, top = n ? this.items[n - 1] : null; Object.assign(it, { x: top ? top.x : this.bx, z: top ? top.z : this.bz, vx: this.vx, vz: this.vz, y: 0, yaw: (Math.random() - .5) * .5, fly: 0 }); this.items.push(it); }
   limit(i) { return (i === 0 ? .7 : .6) * this.grip; }
+  carry(dx, dz) { if (this.bx === null) return; this.bx += dx; this.bz += dz; for (const it of this.items) { it.x += dx; it.z += dz; } } // move along without wobbling
+  steady(base) { for (const it of this.items) { it.x = base.x; it.z = base.z; it.vx = this.vx; it.vz = this.vz; } }
   shove(dx, dz, k = 1) { this.items.forEach((it, i) => { it.vx += dx * (1 + i * .35) * k; it.vz += dz * (1 + i * .35) * k; }); }
 
   // base = top of the backpack in the world. Returns the index where the pile breaks, or -1.
