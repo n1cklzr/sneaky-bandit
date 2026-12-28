@@ -6,14 +6,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <title>Raccoon Overload</title>
-<link rel="icon" type="image/png" sizes="192x192" href="icon.png?v=2"><link rel="apple-touch-icon" href="icon-touch.png?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="icon.png?v=2"><link rel="apple-touch-icon" href="icon-touch.png?v=2"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4a2fb0">
 <link rel="preload" href="lilita.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:'Lilita One';src:url(lilita.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'Baloo 2';src:url(baloo.woff2) format('woff2');font-weight:700;font-display:swap}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#16213f;overscroll-behavior:none}
-body{position:fixed;inset:0;font:700 1rem/1.15 'Baloo 2',system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;--ink:#1b1530;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+body{position:fixed;inset:0;font:700 1rem/1.15 'Baloo 2',system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;--ink:#1b1530;--sl:var(--safe-area-inset-left,env(safe-area-inset-left,0px));--sr:var(--safe-area-inset-right,env(safe-area-inset-right,0px))}
 canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 h1,h2,h3,.big,button,kbd,#val,#say,#bubble,.it b,.cost,#sum,#coins,#grab{font-family:'Lilita One','Baloo 2',sans-serif;font-weight:400;letter-spacing:.01em}
 svg{display:block;width:1em;height:1em}
@@ -121,6 +121,7 @@ button:focus-visible{outline:.2rem solid #4f78ee;outline-offset:.15rem}
 #story{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:rgba(14,10,44,.82);animation:fade .25s}#story>div{display:flex;align-items:center;gap:1.6rem;width:44rem;max-width:94vw;background:#2f2766;border:.3rem solid #ffd35c;border-radius:2rem;padding:1.4rem 1.8rem;animation:up .4s cubic-bezier(.2,1.5,.4,1)}#stpic{flex:none;position:relative;font-size:13rem;filter:drop-shadow(0 .4rem 0 rgba(12,8,36,.5));animation:beat 1.8s infinite ease-in-out}#stpic.count{width:15rem;height:15rem}#stpic .count{width:14rem;height:13rem;font-size:1rem}#stpic.count .gcan{position:absolute;right:-1.2rem;bottom:-.4rem;font-size:7.4rem;transform:rotate(9deg)}#sth{font-size:2.6rem;color:#ffd35c;margin-bottom:.5rem}#stt p{font-size:1.35rem;line-height:1.25;margin-bottom:.6rem}#sgo{border:0;border-radius:1.2rem;background:#ff7d3c;color:#fff;font-size:1.8rem;padding:.5rem 2rem;box-shadow:0 .35rem 0 #c2501a;cursor:pointer;-webkit-text-stroke:.2rem #8a3208;paint-order:stroke fill;margin-top:.3rem}
 #trip{position:absolute;inset:0;z-index:7;background:#1b1540;display:grid;place-items:center;text-align:center;transition:opacity .35s}#trip.gone{opacity:0;pointer-events:none}#trip .mp{width:19rem;margin:0 auto .8rem;border:.3rem solid #fff6e6;border-radius:1.4rem}#trip h2{font-size:2.8rem;color:#ffd35c}#trip p{font-size:1.4rem}
 #bubble .bar{width:6rem;margin:0}#bubble svg{font-size:1.3rem}
+#wait{position:absolute;inset:0;z-index:8;pointer-events:auto;display:grid;place-items:center;background:rgba(12,8,36,.35)}#wait.hide{display:none}#wait i{width:3.2rem;height:3.2rem;border-radius:50%;border:.5rem solid rgba(255,255,255,.25);border-top-color:#ffd35c;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 #load{position:absolute;inset:0;background:#16213f;display:grid;place-items:center;font:400 4.6rem 'Lilita One',sans-serif;z-index:9;transition:opacity .35s}#load .sorry{font:700 1.5rem/1.4 'Baloo 2',sans-serif;color:#fff;text-align:center;padding:2rem}#load.gone{opacity:0;pointer-events:none}
 #turn{display:none;position:absolute;inset:0;background:#16213f;z-index:20;place-items:center;text-align:center;font-size:1.6rem}
 @media(orientation:portrait) and (pointer:coarse){#turn{display:grid}}
@@ -153,6 +154,7 @@ button:focus-visible{outline:.2rem solid #4f78ee;outline-offset:.15rem}
 </div></div>
 <div id="story" class="hide"><div><div id="stpic"></div><div><h1 id="sth"></h1><div id="stt"></div><button id="sgo">Next</button></div></div></div>
 <div id="trip" class="hide"></div>
+<div id="wait" class="hide"><i></i></div>
 <div id="load"><span></span></div>
 <div id="turn"><div>Turn your phone<br>sideways to play</div></div>
 <script src="game.js"></script>

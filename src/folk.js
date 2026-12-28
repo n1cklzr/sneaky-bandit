@@ -50,7 +50,7 @@ export class Raccoon {
     for (let i = 0; i < R.length; i++) { const seg = grp(t, 0, i ? .05 : 0, i ? -.185 : -.05), g = G(), q = R[i], c = i % 2 ? MASK : (i === 6 ? MASK : 0xc3cade); g.ball(q, q, .165, c, 0, 0, -.06, { ws: 16, hs: 12 }); seg.add(g.mesh(1)); this.tail.push(seg); t = seg; }
     this.t = Math.random() * 9; this.phase = 0; this.blink = 2; this.turnV = 0; this.lastRy = 0; this.dance = 0; this.wide = 0; this.packY = 1.05;
   }
-  goldTail() { if (this.gold) return; this.gold = true; const R = [.11, .17, .22, .255, .26, .23, .15]; this.tail.forEach((seg, i) => { for (const c of [...seg.children]) if (c.isMesh) seg.remove(c); const g = G(), q = R[i]; g.ball(q, q, .165, i % 2 ? 0xd98a12 : 0xffc93c, 0, 0, -.06, { ws: 16, hs: 12, gloss: 1 }); seg.add(g.mesh(1)); }); }
+  goldTail(on = true) { if (!on) { if (this.gold) this.tail.forEach((seg, i) => { for (const c of [...seg.children]) if (c.isMesh) seg.remove(c); seg.add(...this.fur[i]); }); this.gold = false; return; } if (this.gold) return; this.gold = true; this.fur = this.tail.map(s => s.children.filter(c => c.isMesh)); const R = [.11, .17, .22, .255, .26, .23, .15]; this.tail.forEach((seg, i) => { for (const c of [...seg.children]) if (c.isMesh) seg.remove(c); const g = G(), q = R[i]; g.ball(q, q, .165, i % 2 ? 0xd98a12 : 0xffc93c, 0, 0, -.06, { ws: 16, hs: 12, gloss: 1 }); seg.add(g.mesh(1)); }); }
   // s: { speed, run 0..1, load, stress, panic, mode: 'play'|'dance'|'caught', lookX, lookZ }
   update(dt, s) {
     this.t += dt; const t = this.t, mv = clamp(s.speed / 1.2), run = s.run, B = this.body, sneak = mv * (1 - run);

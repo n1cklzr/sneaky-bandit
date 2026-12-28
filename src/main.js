@@ -20,7 +20,7 @@ import { HATS, hatMesh } from './hats.js';
 import { checkGoals } from './goals.js';
 
 const canvas = document.getElementById('game'), saved = Platform.load() || {};
-const save = Object.assign({ coins: 0, up: {}, rounds: 0, best: 0, mute: false, stars: 0, gad: { smoke: 1, treat: 1 }, seen: {}, hats: {}, hat: '', goals: {}, goalsDone: {}, tips: {}, lv: {}, sk: {}, den: {}, story: {}, day: '', at: 0 }, saved); save.up = { ...NOUP, ...save.up };
+const fresh = () => ({ coins: 0, up: {}, rounds: 0, best: 0, mute: false, stars: 0, gad: { smoke: 1, treat: 1 }, seen: {}, hats: {}, hat: '', goals: {}, goalsDone: {}, tips: {}, lv: {}, sk: {}, den: {}, story: {}, day: '', at: 0 }), save = Object.assign(fresh(), saved); save.up = { ...NOUP, ...save.up };
 if (!saved.lv && saved.best > 0) save.lv[0] = 1; // players from before there were levels keep everything and start at night 2
 const set = save.set = { q: 'auto', music: .8, sfx: .8, shake: 1, eco: 0, left: 0, fps: 0, ...save.set }; // the settings menu
 if (set.auto !== undefined && Date.now() - (set.autoAt || 0) > 3 * 864e5) delete set.auto; // give the nicer picture another chance now and then
@@ -99,7 +99,7 @@ function newRound(l) {
   const byRoom = ROOMS.map(r => free.filter(s => s.room === r.id && !used.has(s))), nR = byRoom.length; let ri = Math.floor(rnd(nR));
   for (let guard = 0; types.length && guard < 200; guard++) { const L = byRoom[ri++ % nR]; if (!L.length) continue; const big = LOOT[types[0]].wide, i = L.findIndex(s => !used.has(s) && (!big || s.floor || s.y < .7)); if (i >= 0) { put(types.shift(), L[i]); L.splice(i, 1); } else types.push(types.shift()); }
   safe.visible = !!D.safe && !first; safe.userData.door.rotation.y = 0; S.safe = safe.visible ? { x: D.safe[0], z: D.safe[1], a: D.safe[2], k: 0, open: false } : null; if (S.safe) { safe.position.set(S.safe.x, 0, S.safe.z); safe.rotation.y = S.safe.a; }
-  camPos.set(P.x, 0, P.z); zoom = 1.25; hud.noise = 0; ui.round(S, st); arrow.visible = false; Platform.gameplayStart();
+  camPos.set(P.x, 0, P.z); zoom = 1.25; hud.noise = 0; ui.round(S, st); arrow.visible = false; Platform.gameplayStart(); Platform.context({ night: String(l.id), place: l.place.id, nights_played: String(save.rounds), coins: String(save.coins) });
 }
 function thing(type, x, y, z) { const mesh = lootMesh(type); mesh.position.set(x, y, z); mesh.rotation.y = rnd(-.45, .45); scene.add(mesh); return { type, def: LOOT[type], val: val(type), mesh, x, y, z, vx: 0, vy: 0, vz: 0, tw: rnd(2) }; }
 
@@ -199,9 +199,10 @@ function skill(id) {
 function smokePuff(n) { for (let i = 0; i < n; i++) { const a = rnd(6.28), v = rnd(.3, 3.4); fx.add({ x: P.x, y: rnd(.2, 1.4), z: P.z, vx: Math.cos(a) * v, vy: rnd(.1, .8), vz: Math.sin(a) * v, s: rnd(.7, 1.3), d: rnd(1, 2.2), c: [0xd9d0f5, 0xb9b0e0, 0xf0eaff][i % 3], a: .5, grow: .5, drag: 2.4 }); } }
 
 /* ---------- endings ---------- */
+const done = () => Math.round(Array.from({ length: 25 }, (_, i) => (save.lv[i] || 0) & 1).reduce((a, b) => a + b) / 25 * 100); // percent of the nights solved
 const report = () => { const I = tower.items; return { n: I.length, value: value(), dogWoke: S.dogWoke, ownWoke: S.ownWoke, ran: S.ran, t: S.t, wanted: I.some(i => i.type === S.want), legend: I.some(i => i.def.legendary && !i.def.piece), piece: I.some(i => i.def.piece), spotted: S.spotted, dropped: S.dropped }; };
 function escape() {
-  S.mode = 'win'; S.endT = 0; openBox(); S.value = value(); S.got = tower.items.map(i => i.type); S.vals = tower.items.map(i => i.val * (i.type === S.want ? K.want : 1)); Sound.play('win', 1); fx.confetti(P.x, 1.5, P.z); Platform.gameplayStop(); Platform.happy();
+  S.mode = 'win'; S.endT = 0; openBox(); S.value = value(); S.got = tower.items.map(i => i.type); S.vals = tower.items.map(i => i.val * (i.type === S.want ? K.want : 1)); Sound.play('win', 1); fx.confetti(P.x, 1.5, P.z); Platform.gameplayStop();
   const r = report(); S.prog = progress(S.l, r); save.stars = Math.min(K.maxStars, S.stars + 1); for (const t of S.got) if (!LOOT[t].piece) save.seen[t] = (save.seen[t] || 0) + 1; finish(S.value, r); ui.end('win');
 }
 function caught(O) {
@@ -217,7 +218,7 @@ function finish(v, r) { // coins, mission stars, goals and the story
   if (win) { if (typeof l.id === 'number') { const old = save.lv[l.id] || 0, now = p[0] === 1 ? 1 | (p[1] === 1 ? 2 : 0) | (p[2] === 1 ? 4 : 0) : 0; S.old = old; save.lv[l.id] = old | now; if (!save.lv[l.id]) delete save.lv[l.id]; if (l.piece && now && !(old & 1)) S.story = 'p' + l.p; } else if (l.id === 'daily' && p[0] === 1 && save.day !== today()) { save.day = today(); S.bonus = v; } if (!save.story.start) S.story = 'start'; }
   if (S.first && !win) S.old = 0; S.gain = allStars(save) - before; save.coins += v + S.bonus; S.record = v > save.best && v > 0 && save.rounds > 1; save.best = Math.max(save.best, v);
   S.next = !win ? null : l.id === 'endless' ? 'endless' : typeof l.id === 'number' && ((save.lv[l.id] || 0) & 1) ? nextLevel(save, l.id) : null; if (S.next === l.id && l.id !== 'endless') S.next = null;
-  S.goals = checkGoals({ win, n: S.got.length, value: v, dogWoke: r.dogWoke, ownWoke: r.ownWoke, ran: r.ran, t: r.t, wanted: r.wanted, legend: r.legend, stars: save.stars, daily: l.id === 'daily' && p[0] === 1, threw: S.threw, safe: S.got.includes('moneybag'), chasing: !!foes.chaser }, save); store();
+  S.goals = checkGoals({ win, n: S.got.length, value: v, dogWoke: r.dogWoke, ownWoke: r.ownWoke, ran: r.ran, t: r.t, wanted: r.wanted, legend: r.legend, stars: save.stars, daily: l.id === 'daily' && p[0] === 1, threw: S.threw, safe: S.got.includes('moneybag'), chasing: !!foes.chaser }, save); store(); if (win) Platform.progress(done()); if (S.story && S.story !== 'start') Platform.happy(); // a piece of the Golden Trash Can
 }
 
 /* ---------- every frame ---------- */
@@ -254,7 +255,7 @@ function dress() { // everything in the den that depends on your progress
   const spots = [[5.95, 4.7, -.3], [3.3, 6.3, .3], [6.2, 6, -.5], [1.8, 5.2, .6], [7.1, 5, -.7]]; for (let i = 0; i < n; i++) { const b = kid(); b.position.set(spots[i][0], 0, spots[i][1]); b.rotation.y = spots[i][2]; b.scale.setScalar(.42 + (i % 3) * .05); b.userData = { p: i * 1.7, y: 0 }; denG.add(b); babies.push(b); }
 }
 function menu() {
-  clearLoot(); foes.clear(); place('den'); tower.reset(); st = stats(save); safe.visible = plinth.visible = box.visible = arrow.visible = nose.visible = false; S = { mode: 'menu', loot: [], fall: [], l: level(0), t: 0, noise: 0, stars: save.stars, night: 'calm' }; Platform.gameplayStop(); input.grabQ = 0; Object.assign(P, { x: HOME.x, z: HOME.z, a: -.15, vx: 0, vz: 0, spd: 0 }); party = 0; showTop = 0; wide = 0; Sound.rain(false); rain.visible = false;
+  clearLoot(); foes.clear(); place('den'); tower.reset(); st = stats(save); safe.visible = plinth.visible = box.visible = arrow.visible = nose.visible = false; S = { mode: 'menu', loot: [], fall: [], l: level(0), t: 0, noise: 0, stars: save.stars, night: 'calm' }; Platform.gameplayStop(); Platform.context(null); input.grabQ = 0; Object.assign(P, { x: HOME.x, z: HOME.z, a: -.15, vx: 0, vz: 0, spd: 0 }); party = 0; showTop = 0; wide = 0; Sound.rain(false); rain.visible = false;
   const seen = Object.keys(save.seen).filter(t => LOOT[t] && (!LOOT[t].wide || t === 'tv')), pool = shuffle([...new Set([...seen, 'pizza', 'duck', 'teddy', 'toaster'])]).slice(0, 5).sort((a, b) => LOOT[b].w - LOOT[a].w);
   S.show = pool.map(t => { const mesh = lootMesh(t); mesh.visible = false; scene.add(mesh); return { type: t, def: LOOT[t], mesh, x: P.x, y: 1, z: P.z, vx: 0, vz: 0 }; }); tower.cap = 30; ui.menu();
 }
@@ -305,20 +306,22 @@ input.onFirst = () => Sound.unlock(); addEventListener('touchend', () => Sound.u
 document.addEventListener('visibilitychange', () => { Sound.hidden(document.hidden); last = performance.now(); if (document.hidden && S && S.mode === 'play' && S.t > 0) pause(true); });
 const KEYS = { KeyQ: () => gadget('smoke'), KeyF: () => gadget('treat'), KeyP: () => pause(!paused), KeyE: () => { if (st.sk.dash) skill('dash'); else input.grabQ = .18; } }; for (const [id, s] of Object.entries(SKILLS)) if (s.key && !KEYS['Key' + s.key]) KEYS['Key' + s.key] = () => skill(id);
 addEventListener('keydown', e => { if (!e.repeat && !e.ctrlKey && !e.metaKey && S && KEYS[e.code]) KEYS[e.code](); });
-Platform.onMute(v => Sound.mute(v || save.mute)); Sound.mute(save.mute);
+Platform.onMute(v => { Sound.mute(v || save.mute); ui.muted(v || save.mute); });
 const pay = (cost, fn) => { if (save.coins < cost) { Sound.play('no', 1); return false; } save.coins -= cost; fn(); store(); Sound.play('buy', 1); return true; };
 const leave = fn => { ui.hideResults(); if (S.story) { const k = S.story; S.story = null; save.story[k] = 1; store(); ui.story(STORY[k], pieces(save), () => fn(k)); } else fn(); }; // tell the next bit of the story first
+// between two nights is the only place for an ad, and never before the player has had a few nights of fun; nothing can be pressed until it is over
+let waiting = false; async function between(fn) { if (waiting) return; waiting = true; if (save.rounds > 3) { ui.wait(true); await Platform.breakAd(); ui.wait(false); last = performance.now(); } waiting = false; fn(); }
 ui.on = {
-  set: (k, v) => settings(k, v), gfx: () => gfx, reset: () => { Platform.save({ set, mute: save.mute }); location.reload(); },
-  again: async () => { await Platform.breakAd(); leave(() => begin(S.l.id)); }, next: async () => { const n = S.next ?? S.l.id; await Platform.breakAd(); leave(k => k === 'p4' ? menu() : begin(n)); }, play: id => { begin(id); Sound.play('win', .25); },
+  set: (k, v) => settings(k, v), gfx: () => gfx, reset: () => { const keep = { set, mute: save.mute }; for (const k in save) delete save[k]; Object.assign(save, fresh(), keep); save.up = { ...NOUP }; store(); coon.goldTail(false); wear(''); clearLoot(); ui.shut(); if (paused) pause(false); place('cottage'); newRound(level(0)); },
+  again: () => between(() => leave(() => begin(S.l.id))), next: () => between(() => { const n = S.next ?? S.l.id; leave(k => k === 'p4' ? menu() : begin(n)); }), play: id => { begin(id); Sound.play('win', .25); },
   menu: () => { if (paused) { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } } leave(menu); }, pause: v => pause(v), gadget: id => gadget(id), skill: id => skill(id), retry: () => { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } begin(S.l.id); },
   gad: id => save.gad[id] < gadgetMax(id, save.up) ? pay(GADGETS[id].cost, () => save.gad[id]++) : (Sound.play('no', 1), false),
   hat: id => { if (id && !save.hats[id]) { if (!pay(HATS[id].cost, () => { save.hats[id] = 1; })) return false; } else Sound.play('tap', 1); save.hat = save.hat === id ? '' : id; wear(save.hat); store(); party = 1.6; return true; }, grab: () => { input.grabQ = .18; Sound.unlock(); },
-  mute: () => { save.mute = !save.mute; Sound.mute(save.mute); store(); return save.mute; }, buy: (id, cost) => pay(cost, () => save.up[id]++), den: id => { if (!pay(DEN[id].cost, () => { save.den[id] = 1; })) return false; dress(); const [x, z] = DEN[id].at; fx.confetti(x, 1, z); fx.puff(x, .4, z, 16, .4); party = 1.8; return true; },
+  mute: () => { save.mute = !save.mute; const off = save.mute || Platform.muted; Sound.mute(off); store(); return off; }, buy: (id, cost) => pay(cost, () => save.up[id]++), den: id => { if (!pay(DEN[id].cost, () => { save.den[id] = 1; })) return false; dress(); const [x, z] = DEN[id].at; fx.confetti(x, 1, z); fx.puff(x, .4, z, 16, .4); party = 1.8; return true; },
   learn: id => { if (skillState(save, id, allStars(save) - spent(save)) !== 'can') { Sound.play('no', 1); return false; } save.sk[id] = 1; store(); Sound.play('learn', 1); party = 1.6; if (id === 'master') coon.goldTail(); return true; }, sound: (n, v, p) => Sound.play(n, v, p),
 };
-Platform.init().then(async () => {
+(async () => {
   try { await Promise.race([document.fonts.load("20px 'Lilita One'"), new Promise(r => setTimeout(r, 800))]); } catch { /* fine */ }
-  if (save.rounds > 0) menu(); else { place('cottage'); newRound(level(0)); } renderer.compile(scene, cam); view(.016); Platform.loadingDone(); document.getElementById('load').classList.add('gone'); last = performance.now(); requestAnimationFrame(loop);
-});
+  if (save.rounds > 0) menu(); else { place('cottage'); newRound(level(0)); } renderer.compile(scene, cam); view(.016); Platform.loadingDone(); document.getElementById('load').classList.add('gone'); last = performance.now(); requestAnimationFrame(loop); Platform.progress(done());
+})();
 if (__DEV__) window.__g = { get S() { return S; }, get st() { return st; }, set st(v) { st = v; }, P, foes, tower, save, input, step, view, grab, noise, newRound, begin, place, level, coon, scene, cam, renderer, escape, menu, gadget, skill, wear, pause, ui, HATS, DEN, SKILLS, hatMesh, furnitureMesh, dress, set party(v) { party = v; }, caught, get slots() { return slots; }, get creaks() { return creaks; }, get MAP() { return MAP; }, findPath, collide, STASH, START, lootMesh, LOOT, K, stats, set hold(v) { hold = v; }, get time() { return time; }, sees, q: gfx, gfx, shadows, set, settings, U, THREE };

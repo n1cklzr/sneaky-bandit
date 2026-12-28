@@ -3,7 +3,7 @@ import { UPGRADES, GADGETS, SKILLS, BRANCHES, DEN, RULES, NAME, gadgetMax, canUp
 import { PLACES, COUNT, level, daily, missions, today, starsOf, allStars, placeStars, pieces, placeOpen, levelOpen, finished, nextLevel, lockText, tipFor } from './levels.js';
 import { HATS } from './hats.js';
 import { GOALS, openGoals } from './goals.js';
-import { LOGO, LOGO_CSS } from './logo.js';
+import { LOGO } from './logo.js';
 import { I, manFace, dogFace, canPic, COUNT as COUNTPIC } from './icons.js';
 import { LOOT, ALL, TYPES } from './loot.js';
 import { clamp } from './geo.js';
@@ -23,7 +23,7 @@ const nope = b => { b.classList.remove('nope'); void b.offsetWidth; b.classList.
 
 export class UI {
   constructor(save) {
-    this.save = save; this.on = {}; this.c = {}; this.sel = null; document.title = NAME; const css = document.createElement('style'); css.textContent = LOGO_CSS; document.head.append(css); $('load').innerHTML = LOGO; $('mlogo').innerHTML = LOGO;
+    this.save = save; this.on = {}; this.c = {}; this.sel = null; document.title = NAME; $('mlogo').innerHTML = LOGO;
     $('dogI').innerHTML = I.dog; $('ownI').innerHTML = I.owner; $('home').innerHTML = I.home + '<b></b>'; $('mute').innerHTML = save.mute ? I.off : I.on; $('pauseB').innerHTML = I.pause; $('gear').innerHTML = I.gear;
     const click = (id, f) => $(id).addEventListener('click', () => { $(id).blur(); f(); }), press = (el, f) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); });
     click('pauseB', () => this.on.pause(true)); click('resume', () => this.on.pause(false)); click('retry', () => this.on.retry()); click('quit', () => this.on.menu()); click('mute', () => { $('mute').innerHTML = this.on.mute() ? I.off : I.on; });
@@ -37,7 +37,8 @@ export class UI {
   }
 
   /* ---------- moving between screens ---------- */
-  play(id = nextLevel(this.save)) { if (!this.inMenu) return; this.inMenu = false; this.sheet(null); $('menu').classList.add('hide'); document.body.classList.remove('menu'); this.on.play(id); }
+  play(id = nextLevel(this.save)) { if (!this.inMenu) return; this.shut(); this.on.play(id); }
+  shut() { this.inMenu = false; this.sheet(null); $('menu').classList.add('hide'); document.body.classList.remove('menu'); }
   menu() { this.inMenu = true; this.sheet(null); document.body.classList.remove('end'); document.body.classList.add('menu'); $('menu').classList.remove('hide'); this.introOff(); $('say').classList.remove('on'); this.menuInfo(); }
   menuInfo() {
     const s = this.save, n = nextLevel(s), l = level(n), pts = allStars(s) - spent(s); $('mcoins').innerHTML = `${I.coin}<b>${s.coins}</b>`; $('mst').innerHTML = `${star('f')}<b>${allStars(s)}</b>/${COUNT * 3}`; $('mfl').innerHTML = s.stars ? `${I.flame}<span>${s.stars} in a row: loot +${Math.round(s.stars * RULES.starPay * 100)}%</span>` : '';
@@ -165,5 +166,7 @@ export class UI {
     if (S.gain) return `+${S.gain} skill point${S.gain > 1 ? 's' : ''}! Learn something in the skill tree.`; if (canUpgrade(s) && s.rounds % 2) return 'You can buy an upgrade in the menu!'; if (S.got.some(t => LOOT[t].legendary)) return 'LEGENDARY! The whole forest talks about you.';
     if (n >= 7) return 'That pile was ridiculous. Amazing!'; if (S.dogWoke || S.spotted) return pick(['That was close. Your tail is still shaking!', 'They almost had you!']); if (n === 1) return 'Nice snack. Dare to grab more next time?'; return pick(['Quiet as a mouse. Perfect job!', 'Nobody heard a thing.', 'Smooth! Could you carry one more?']);
   }
+  muted(v) { $('mute').innerHTML = v ? I.off : I.on; }
+  wait(on) { this.show('wait', on); }
   hideResults() { this.open = false; $('res').classList.add('hide'); }
 }
