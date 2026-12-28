@@ -65,6 +65,6 @@ export const stats = ({ up: l, sk = {}, den = {} }) => ({
 export const gadgetMax = (id, up) => GADGETS[id].max + up.belt;
 export const canUpgrade = s => Object.entries(UPGRADES).some(([k, u]) => u.cost[s.up[k]] <= s.coins);
 // skill points: every star gives one
-export const spent = s => Object.keys(s.sk).reduce((a, k) => a + SKILLS[k].cost, 0);
+export const spent = s => Object.keys(s.sk).reduce((a, k) => a + SKILLS[k].cost, -(s.extra || 0)); // extra = skill stars from the secret menu
 export const needs = id => { const b = BRANCHES.find(q => q.skills.includes(id)); return b ? b.skills[b.skills.indexOf(id) - 1] || null : null; };
 export const skillState = (s, id, points) => s.sk[id] ? 'has' : (id === 'master' ? Object.keys(s.sk).length < SKILLS.master.needs : needs(id) && !s.sk[needs(id)]) ? 'locked' : points >= SKILLS[id].cost ? 'can' : 'poor';
