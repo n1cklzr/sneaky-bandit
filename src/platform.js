@@ -25,6 +25,14 @@ export const Platform = {
   progress(percent) { call(s => s.game.reportGameCompletedPercentage(percent)); },
   context(o) { call(s => o ? s.game.setGameContext(o) : s.game.clearGameContext()); }, // is sent along when a player reports a problem
 
+  // playing with friends: the website shows an invite button, and people can come straight into a party
+  room(code, open) { call(s => code ? s.game.updateRoom({ roomId: code, isJoinable: !!open, inviteParams: { party: code } }) : s.game.leftRoom()); },
+  invited() { const p = sdk ? call(s => s.game.inviteParams) : null; return (p && p.party) || (sdk ? null : new URLSearchParams(location.search).get('party')); },
+  instant() { return !!call(s => s.game.isInstantMultiplayer); },
+  onInvite(fn) { call(s => s.game.addJoinRoomListener(p => { if (p && p.party) fn(p.party); })); },
+  link(code) { return (sdk && call(s => s.game.inviteLink({ party: code }))) || location.origin + location.pathname + '?party=' + code; },
+  async name() { if (!sdk) return ''; try { const u = await Promise.race([sdk.user.getUser(), wait(2500)]); return (u && u.username) || ''; } catch { return ''; } },
+
   load() { if (cloud) return mem; try { return JSON.parse(localStorage.getItem(KEY)) || mem; } catch { return mem; } },
   save(data) { mem = data; const t = JSON.stringify(data); if (cloud) try { sdk.data.setItem(KEY, t); return; } catch { /* below */ } try { localStorage.setItem(KEY, t); } catch { /* private mode */ } },
 

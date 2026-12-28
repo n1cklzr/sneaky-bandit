@@ -11,14 +11,7 @@ const FUR = 0x8b93ab, FUR2 = 0x747c96, MASK = 0x2c2740, PALE = 0xf6efe2;
 export class Raccoon {
   constructor() {
     const r = this.root = new THREE.Group(), b = this.body = grp(r, 0, .4, 0); r.scale.setScalar(1.18);
-    this.torso = part(b, g => {
-      g.ball(.3, .34, .27, FUR, 0, .14, 0, { ws: 28, hs: 22, paint: (x, y, z) => z > .1 && Math.abs(x) < .19 - (y - .14) * .12 ? PALE : FUR });
-      g.torus(.215, .055, 0xe8433f, 0, .4, .02, { r: [Math.PI / 2 - .15, 0, 0], ts: 22 }).add(new THREE.ConeGeometry(.12, .24, 4), 0xe8433f, { p: [0, .29, .24], r: [Math.PI - .25, 0, 0], s: [1.2, 1, .4] });
-      // backpack
-      g.box(.5, .46, .26, 0x3e63d6, 0, .05, -.33, { rad: .11 }).box(.36, .22, .12, 0x5b80f0, 0, .07, -.47, { rad: .05 }).box(.54, .1, .3, 0x2c49a8, 0, .47, -.33, { rad: .045 }).box(.08, .12, .05, 0xffd35c, 0, .22, -.54, { rad: .02 });
-      for (const s of [-1, 1]) g.torus(.2, .035, 0x2c49a8, s * .2, .2, -.03, { r: [0, Math.PI / 2, 0], ts: 18 });
-      g.box(.62, .06, .4, 0xb87444, 0, .55, -.35, { rad: .03 }); for (const s of [-.2, 0, .2]) g.box(.1, .03, .4, 0x95572f, s, .61, -.35, { rad: .01 });
-    });
+    this.torso = part(b, g => this.wearing(g, 0xe8433f, 0x3e63d6));
     this.head = part(b, g => {
       g.ball(.4, .35, .35, FUR, 0, .3, .02, {
         ws: 48, hs: 36, paint: (x, y, z) => {
@@ -50,6 +43,16 @@ export class Raccoon {
     for (let i = 0; i < R.length; i++) { const seg = grp(t, 0, i ? .05 : 0, i ? -.185 : -.05), g = G(), q = R[i], c = i % 2 ? MASK : (i === 6 ? MASK : 0xc3cade); g.ball(q, q, .165, c, 0, 0, -.06, { ws: 16, hs: 12 }); seg.add(g.mesh(1)); this.tail.push(seg); t = seg; }
     this.t = Math.random() * 9; this.phase = 0; this.blink = 2; this.turnV = 0; this.lastRy = 0; this.dance = 0; this.wide = 0; this.packY = 1.05;
   }
+  wearing(g, scarf, pack) { // the body with its scarf and backpack
+    const c = new THREE.Color(pack), light = c.clone().lerp(new THREE.Color(0xffffff), .18).getHex(), dark = c.clone().multiplyScalar(.62).getHex();
+  g.ball(.3, .34, .27, FUR, 0, .14, 0, { ws: 28, hs: 22, paint: (x, y, z) => z > .1 && Math.abs(x) < .19 - (y - .14) * .12 ? PALE : FUR });
+  g.torus(.215, .055, scarf, 0, .4, .02, { r: [Math.PI / 2 - .15, 0, 0], ts: 22 }).add(new THREE.ConeGeometry(.12, .24, 4), scarf, { p: [0, .29, .24], r: [Math.PI - .25, 0, 0], s: [1.2, 1, .4] });
+  // backpack
+  g.box(.5, .46, .26, pack, 0, .05, -.33, { rad: .11 }).box(.36, .22, .12, light, 0, .07, -.47, { rad: .05 }).box(.54, .1, .3, dark, 0, .47, -.33, { rad: .045 }).box(.08, .12, .05, 0xffd35c, 0, .22, -.54, { rad: .02 });
+  for (const s of [-1, 1]) g.torus(.2, .035, dark, s * .2, .2, -.03, { r: [0, Math.PI / 2, 0], ts: 18 });
+  g.box(.62, .06, .4, 0xb87444, 0, .55, -.35, { rad: .03 }); for (const s of [-.2, 0, .2]) g.box(.1, .03, .4, 0x95572f, s, .61, -.35, { rad: .01 });
+  }
+  tint(scarf = 0xe8433f, pack = 0x3e63d6) { const g = G(), t = this.torso; this.wearing(g, scarf, pack); t.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh = g.mesh(1); t.add(t.mesh); } // every player has a colour
   goldTail(on = true) { if (!on) { if (this.gold) this.tail.forEach((seg, i) => { for (const c of [...seg.children]) if (c.isMesh) seg.remove(c); seg.add(...this.fur[i]); }); this.gold = false; return; } if (this.gold) return; this.gold = true; this.fur = this.tail.map(s => s.children.filter(c => c.isMesh)); const R = [.11, .17, .22, .255, .26, .23, .15]; this.tail.forEach((seg, i) => { for (const c of [...seg.children]) if (c.isMesh) seg.remove(c); const g = G(), q = R[i]; g.ball(q, q, .165, i % 2 ? 0xd98a12 : 0xffc93c, 0, 0, -.06, { ws: 16, hs: 12, gloss: 1 }); seg.add(g.mesh(1)); }); }
   // s: { speed, run 0..1, load, stress, panic, mode: 'play'|'dance'|'caught', lookX, lookZ }
   update(dt, s) {

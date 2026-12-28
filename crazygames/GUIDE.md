@@ -21,7 +21,8 @@ Everything you need to upload is in this folder.
    - **Progress save:** Yes, using the Data Module from the CrazyGames SDK. This one matters: without it, players' progress is not saved to their account.
    - **Orientation:** landscape only
    - **Devices:** computer, phone and tablet
-   - **Multiplayer, chat, in-game purchases, external login:** no
+   - **Multiplayer:** yes, online with friends. Lobby size 2 to 4. It also has a full single-player game.
+   - **Chat, in-game purchases, external login:** no
 6. Open the **Preview** and play 3 or 4 nights there. Check that the sound works, that you can grab things, and that your coins are still there after you reload the page.
 7. Submit. The answer comes by email.
 
@@ -39,6 +40,7 @@ Sneak in, stack up, get out! You are a cheeky raccoon with a big backpack and no
 
 Every step makes noise. First the dog wakes up, then the owner comes looking with a torch. Leave now with what you have, or grab just one more thing?
 
+- Raccoon Rumble: rob the same house with 2 to 4 friends, ram them and grab what they drop
 - 25 nights in 5 places: a cozy cottage, a supermarket, a pink villa, a museum and a castle
 - A loot tower that really wobbles, and really falls
 - Heists for the five pieces of the Golden Trash Can
@@ -62,7 +64,7 @@ Every step makes noise. First the dog wakes up, then the owner comes looking wit
 
 **Category:** Action or Adventure (pick the closest one)
 
-**Tags:** raccoon, stealth, animal, funny, 3D, collecting, physics, singleplayer
+**Tags:** raccoon, stealth, animal, funny, 3D, collecting, physics, singleplayer, multiplayer
 
 ## What happens after you submit
 
@@ -91,6 +93,7 @@ The numbers they look at, and what they call good:
 - **You promise the game is original.** If somebody proves something was copied, you are responsible, not CrazyGames. The characters, sounds and houses were made for this game. The 3D engine and the two fonts are free to use, and their licences are inside the zip. The game was made with AI help; the terms don't mention AI, but if they ask, just say so.
 - **Under 18?** The terms don't give a minimum age, but this is a contract with tax details. Let a parent read it and make the account with you.
 - **Don't call it a kids' game.** The CrazyGames audience is 13 and older, and they refuse games made for kids.
+- **Multiplayer uses a free service.** PeerJS helps friends find each other by code, then they are connected directly. It costs nothing, but nobody promises it is always online, and some school or office networks block it. If the game gets big, a paid server is the next step.
 - **Keep it clean.** No links to other sites, no other ads, no own fullscreen button. The game follows all of this now.
 
 ## What the CrazyGames version does
@@ -98,6 +101,7 @@ The numbers they look at, and what they call good:
 - Saves progress to the player's CrazyGames account
 - Asks for a short ad between nights, never during a night and never in a player's first nights. CrazyGames shows at most one every 3 minutes, and none during Basic Launch
 - Goes quiet during ads, and when the player mutes the CrazyGames website
+- Shows the CrazyGames invite button when you are in a party, and uses players' CrazyGames names
 - Tells CrazyGames when someone is playing and how far they are
 - Works normally when ads are blocked or the CrazyGames toolkit does not answer
 

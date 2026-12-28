@@ -4,7 +4,11 @@ import { MAP, FOOT, slots, beds, baskets, collide, sees, findPath, basketMesh, S
 import { Dog, Owner } from './folk.js';
 import { cameraMesh, laserMesh, vacMesh } from './things.js';
 import { RULES as K } from './config.js';
-import { Sound } from './audio.js';
+import { Sound as Real } from './audio.js';
+
+const Sound = { play(n, v, p) { Real.play(n, v, p); if (this.also) this.also(n, v, p); }, also: null }; // friends hear the same
+export const alsoHear = f => { Sound.also = f; };
+const STATES = ['sleep', 'wake', 'search', 'back', 'patrol', 'shock', 'chase', 'cough', 'go', 'play', 'eat'], c2 = v => Math.round(v * 100);
 
 const segDist = (px, pz, x0, z0, x1, z1) => { const dx = x1 - x0, dz = z1 - z0, k = clamp(((px - x0) * dx + (pz - z0) * dz) / (dx * dx + dz * dz)); return Math.hypot(px - x0 - dx * k, pz - z0 - dz * k); };
 
@@ -35,7 +39,7 @@ export class Foes {
   get manState() { return ['chase', 'shock', 'cough', 'search', 'wake', 'back', 'patrol'].find(s => this.men.some(d => d.state === s)) || 'sleep'; }
   dist(m) { return Math.hypot(m.x - this.G.P.x, m.z - this.G.P.z); }
   vol(m) { return clamp(1.25 - this.dist(m) / 15, .12, 1); }
-  hidden(m) { const S = this.G.S; return S.hid > 0 || S.box > 0 && this.G.P.spd < .4 && !(m && m.state === 'chase' && this.dist(m) < 3.2); }
+  hidden(m) { const S = this.G.S; return (this.G.P.hid ?? S.hid) > 0 || this.G.P.safe > 0 || S.box > 0 && this.G.P.spd < .4 && !(m && m.state === 'chase' && this.dist(m) < 3.2); }
 
   /* ---------- ears ---------- */
   sleepers(x, z) { return [...this.dogs, ...this.men].filter(s => s.state === 'sleep' && Math.hypot(s.x - x, s.z - z) < 3.6).length; }
@@ -73,7 +77,7 @@ export class Foes {
     m.a = angDamp(m.a, Math.atan2(dx, dz), turn, dt); m.spd = damp(m.spd, spd, 8, dt); const s = Math.min(d, m.spd * dt), ox = m.x, oz = m.z, h = collide(m.x + dx / d * s, m.z + dz / d * s, m.r); m.x = h.x; m.z = h.z;
     m.stuck = Math.hypot(m.x - ox, m.z - oz) < s * .25 ? m.stuck + dt : 0; if (m.stuck > .6) { m.path.shift(); m.stuck = 0; } return false;
   }
-  update(dt) { for (const d of this.dogs) this.dog(d, dt); for (const m of this.men) this.man(m, dt); if (this.G.S.mode === 'play') { this.camsUp(dt); this.lasersUp(dt); if (this.vac) this.vacUp(dt); this.calm(); } }
+  update(dt) { const g = this.G; for (const d of this.dogs) { g.aim(d); this.dog(d, dt); } for (const m of this.men) { g.aim(m); this.man(m, dt); } if (g.S.mode === 'play') { this.camsUp(dt); this.lasersUp(dt); if (this.vac) this.vacUp(dt); this.calm(); } }
 
   /* ---------- dogs ---------- */
   wakeDog(D) { D.state = 'wake'; D.t = .9; this.G.S.dogWoke = true; this.G.fx.word('!', D.x, 1.5, D.z, { c: '#ffd35c', s: .9 }); Sound.play('yip', this.vol(D)); this.G.ui.wake('dog'); }
@@ -92,8 +96,9 @@ export class Foes {
     else if (D.state === 'eat') { // a treat keeps the dog happy, then it goes for a nap
       const there = this.walk(D, 3.6, dt, 12); if (there || !D.path.length) { sniff = true; D.munch = (D.munch || 0) - dt; if (D.munch < 0) { D.munch = 1.1; Sound.play('nom', this.vol(D) * .7); fx.word('nom nom', D.x, 1.3, D.z, { s: .45, c: '#ffd0a0' }); } } happy = !sniff; if (D.t < 0) { D.state = 'back'; this.go(D, D.home.x, D.home.z); D.calm = 9; S.noise = Math.min(S.noise, S.c.dogAt - 8); fx.word('yawn…', D.x, 1.3, D.z, { s: .45, c: '#bfe0ff' }); } }
     else if (D.state === 'back') { if (can) { D.state = 'chase'; D.see = 0; D.bark = .1; } else if (this.walk(D, 1.7, dt) || Math.hypot(D.x - D.home.x, D.z - D.home.z) < .35) { D.x = D.home.x; D.z = D.home.z; if (S.noise < S.c.dogAt - 6) { D.state = 'sleep'; D.path = []; ui.sleep(); } } }
-    const r = D.model.root; r.position.set(D.x, lerp(0, .1, D.sleep), D.z); r.rotation.y = D.a; D.model.update(dt, { speed: D.spd, sleep: D.sleep, happy, sniff });
+    this.poseDog(D, dt, happy, sniff);
   }
+  poseDog(D, dt, happy, sniff) { const r = D.model.root; r.position.set(D.x, lerp(0, .1, D.sleep), D.z); r.rotation.y = D.a; D.model.update(dt, { speed: D.spd, sleep: D.sleep, happy, sniff }); }
 
   /* ---------- people ---------- */
   wakeMan(O) { this.G.S.ownWoke = true; O.state = 'wake'; O.t = 1.7; Sound.play('huh', this.vol(O) * 1.1, this.pitch(O)); this.G.fx.word('HUH?!', O.x, 2.6, O.z, { c: '#ff9f7a', s: .85, d: 1.4 }); this.G.ui.wake('owner'); }
@@ -131,6 +136,9 @@ export class Foes {
       } else if (O.state === 'back') { if (this.walk(O, 1.8, dt, 6)) { if (O.route) { O.state = 'patrol'; O.pause = 1; } else { O.state = 'sleep'; O.x = O.bed.x; O.z = O.bed.z; O.a = O.bed.ry; O.spd = 0; O.model.blanket.visible = !!O.bed.blanket; ui.sleep(); } } }
     }
     if (O.state === 'sleep' || O.state === 'wake') O.torch = damp(O.torch, 0, 8, dt);
+    this.poseMan(O, dt, angry);
+  }
+  poseMan(O, dt, angry) {
     const lying = O.state === 'sleep' || O.state === 'wake', b = O.bed || { y: 0 }, r = O.model.root; r.rotation.order = 'YXZ'; r.rotation.y = O.a;
     if (lying && b.lie) { const k = O.sleep; r.rotation.x = -Math.PI / 2 * k; r.position.set(O.x, b.y * k + (1 - k) * .55, O.z); if (O.state === 'wake') r.position.y += Math.max(0, Math.sin(O.t * 9)) * .1; } else { r.rotation.x = damp(r.rotation.x, 0, 14, dt); r.position.set(O.x, lying ? b.y - .33 : 0, O.z); }
     O.model.update(dt, { speed: O.spd, sleep: O.sleep > .5 ? 1 : 0, lie: b.lie, angry, look: O.look_, caught: O.caught });
@@ -142,8 +150,9 @@ export class Foes {
 
   /* ---------- traps ---------- */
   camsUp(dt) {
-    const { S, P, fx } = this.G; const off = S.fuse > S.t;
+    const { S, fx } = this.G; const off = S.fuse > S.t;
     for (const c of this.cams) {
+      const P = this.G.aim(c);
       c.cool -= dt; c.a = c.a0 + (c.k > .15 ? Math.sin(c.p) : Math.sin(c.p += dt * .75)) * c.sw; const { h, eye } = c.mesh.userData; h.rotation.y = c.a; c.off = off;
       const d = this.dist(c); let sp = false; if (!off && c.cool < 0 && !this.hidden(c) && d < K.cam.view) { const a = Math.atan2(P.x - c.x, P.z - c.z) - c.a; sp = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < K.cam.half + .05 && sees(c.x + Math.sin(c.a) * .5, c.z + Math.cos(c.a) * .5, P.x, P.z); }
       const was = c.k; c.k = clamp(c.k + (sp ? dt * 1.25 * S.c.spot : -dt * .7)); if (sp && Math.floor(was * 4) !== Math.floor(c.k * 4)) Sound.play('beep', .6 + c.k * .4, 1 + c.k * .5);
@@ -152,18 +161,31 @@ export class Foes {
     }
   }
   lasersUp(dt) {
-    const { S, P, fx, st } = this.G, off = S.fuse > S.t;
+    const { S, fx, st } = this.G, off = S.fuse > S.t; this.G.aim(this.men[0] || START);
     for (const l of this.lasers) {
       l.t += dt; l.dead -= dt; const T = K.laser.on + K.laser.off, p = l.t % T, on = !off && l.dead <= 0 && p > K.laser.off, soon = !off && l.dead <= 0 && p > K.laser.off - .45 && !on; const { beams, m } = l.mesh.userData; beams.visible = on || soon && Math.sin(l.t * 60) > .2; m.opacity = on ? .85 + Math.sin(l.t * 30) * .1 : .3;
       if (on && !l.on && this.dist({ x: (l.q[0] + l.q[2]) / 2, z: (l.q[1] + l.q[3]) / 2 }) < 6) Sound.play('hum', .5); l.on = on;
-      if (on && segDist(P.x, P.z, ...l.q) < .4 && !(S.dash > 0 && st.sk.limbo)) { l.dead = 4; Sound.play('zap', 1); S.last.x = P.x; S.last.z = P.z; fx.word('ZAP! ALARM!', P.x, 2.5, P.z, { c: '#ff5c6a', s: .95, d: 1.4 }); fx.sparkle(P.x, .8, P.z, 14, 0xff7a8a); this.G.shake(.25); P.panic = 1; this.G.noise(K.laser.noise, P.x, P.z, { raw: 1 }); }
+      for (const P of this.G.all()) if (on && l.dead <= 0 && segDist(P.x, P.z, ...l.q) < .4 && !(S.dash > 0 && st.sk.limbo)) { l.dead = 4; Sound.play('zap', 1); S.last.x = P.x; S.last.z = P.z; fx.word('ZAP! ALARM!', P.x, 2.5, P.z, { c: '#ff5c6a', s: .95, d: 1.4 }); fx.sparkle(P.x, .8, P.z, 14, 0xff7a8a); this.G.shake(.25); P.panic = 1; this.G.noise(K.laser.noise, P.x, P.z, { raw: 1 }); }
     }
   }
   vacUp(dt) { // drives straight until it bumps into something. Nothing can stop the cat.
-    const v = this.vac, { P, S, fx } = this.G; v.cool -= dt; v.hum -= dt; v.a = angDamp(v.a, v.want, 4, dt); const sp = 1.15, nx = v.x + Math.sin(v.a) * sp * dt, nz = v.z + Math.cos(v.a) * sp * dt, h = collide(nx, nz, .55), out = nx < FOOT[0] + .7 || nx > FOOT[1] - .7 || nz < FOOT[2] + .7 || nz > FOOT[3] - .75;
+    const v = this.vac, P = this.G.aim(v), { S, fx } = this.G; v.cool -= dt; v.hum -= dt; v.a = angDamp(v.a, v.want, 4, dt); const sp = 1.15, nx = v.x + Math.sin(v.a) * sp * dt, nz = v.z + Math.cos(v.a) * sp * dt, h = collide(nx, nz, .55), out = nx < FOOT[0] + .7 || nx > FOOT[1] - .7 || nz < FOOT[2] + .7 || nz > FOOT[3] - .75;
     if ((h.any || out) && Math.abs(Math.atan2(Math.sin(v.want - v.a), Math.cos(v.want - v.a))) < .3) v.want = v.a + (Math.random() < .5 ? -1 : 1) * rnd(1.2, 2.6); if (!out) { v.x = h.x; v.z = h.z; } else { v.x = clamp(h.x, FOOT[0] + .7, FOOT[1] - .7); v.z = clamp(h.z, FOOT[2] + .7, FOOT[3] - .76); }
     if (v.hum < 0) { v.hum = .5; Sound.play('vac', this.vol(v) * .5); } v.mesh.position.set(v.x, 0, v.z); v.mesh.rotation.y = v.a; v.mesh.userData.cat.rotation.z = Math.sin(this.G.time * 2.4) * .05; v.mesh.userData.cat.scale.y = 1 + Math.sin(this.G.time * 3) * .03;
     if (this.dist(v) < .92 && v.cool < 0) { v.cool = 2.6; v.want = Math.atan2(v.x - P.x, v.z - P.z); Sound.play('meow', 1); Sound.play('bump', .6); fx.word('MEOW!', v.x, 1.6, v.z, { c: '#ffb86a', s: .75 }); const d = Math.max(.1, this.dist(v)); this.G.shove((P.x - v.x) / d, (P.z - v.z) / d); this.G.noise(9, v.x, v.z); }
+  }
+  /* ---------- playing with friends: the host's foes, shown by everybody else ---------- */
+  seats() { return { b: this.men.map(m => m.bed ? beds.indexOf(m.bed) : -1), d: this.dogs.map(d => baskets.indexOf(d.home)) }; }
+  arrange(f) { this.men.forEach((m, i) => { const b = beds[f.b[i]]; if (!b) return; m.bed = b; m.x = b.x; m.z = b.z; m.a = b.ry; m.model.blanket.visible = !!b.blanket; m.model.blanket.position.set(b.x, b.y + .12, b.z + .1); }); this.dogs.forEach((d, i) => { const b = baskets[f.d[i]]; if (!b) return; d.home = b; d.x = b.x; d.z = b.z; d.a = b.ry; d.basket.position.set(b.x, 0, b.z); }); }
+  pack() { return { m: this.men.map(m => [c2(m.x), c2(m.z), c2(m.a), STATES.indexOf(m.state), c2(m.torch), c2(m.look_), c2(m.spd), c2(m.sleep)]), d: this.dogs.map(d => [c2(d.x), c2(d.z), c2(d.a), STATES.indexOf(d.state), c2(d.spd), c2(d.sleep)]), c: this.cams.map(c => [c2(c.a), c2(c.k), c.cool > 0 ? 1 : 0]), l: this.lasers.map(l => l.mesh.userData.beams.visible ? (l.on ? 2 : 1) : 0), v: this.vac ? [c2(this.vac.x), c2(this.vac.z), c2(this.vac.a)] : 0 }; }
+  unpack(f) { this.men.forEach((m, i) => { m.net = f.m[i]; }); this.dogs.forEach((d, i) => { d.net = f.d[i]; }); this.cams.forEach((c, i) => { c.net = f.c[i]; }); this.lasers.forEach((l, i) => { l.net = f.l[i]; }); if (this.vac && f.v) this.vac.net = f.v; }
+  follow(m, n, dt) { const x = n[0] / 100, z = n[1] / 100, far = Math.hypot(x - m.x, z - m.z) > 3; m.x = far ? x : damp(m.x, x, 12, dt); m.z = far ? z : damp(m.z, z, 12, dt); m.a = angDamp(m.a, n[2] / 100, 12, dt); }
+  mirror(dt) {
+    for (const m of this.men) { const n = m.net; if (n) { this.follow(m, n, dt); const s = STATES[n[3]] || 'search'; if (s !== m.state) { m.state = s; m.t = 0; } m.t += dt; m.torch = n[4] / 100; m.look_ = damp(m.look_, n[5] / 100, 12, dt); m.spd = n[6] / 100; m.sleep = damp(m.sleep, n[7] / 100, 12, dt); m.model.blanket.visible = !!m.bed?.blanket && (s === 'sleep' || s === 'wake'); } this.poseMan(m, dt, m.state === 'chase' || m.state === 'shock' ? 1 : 0); }
+    for (const d of this.dogs) { const n = d.net; if (n) { this.follow(d, n, dt); d.state = STATES[n[3]] || 'go'; d.spd = n[4] / 100; d.sleep = damp(d.sleep, n[5] / 100, 12, dt); } this.poseDog(d, dt, d.state === 'play' || d.state === 'eat', d.state === 'go' && d.spd < 1); }
+    for (const c of this.cams) { const n = c.net; if (!n) continue; c.a = angDamp(c.a, n[0] / 100, 12, dt); c.k = n[1] / 100; c.cool = n[2]; const { h, eye } = c.mesh.userData; h.rotation.y = c.a; eye.color.setHex(c.cool ? 0xff5a4a : c.k > .05 ? 0xffd35c : 0x5ff0f0); }
+    for (const l of this.lasers) { const { beams, m } = l.mesh.userData; beams.visible = l.net > 0; m.opacity = l.net > 1 ? .85 : .3; }
+    if (this.vac?.net) { const v = this.vac; this.follow(v, v.net, dt); v.mesh.position.set(v.x, 0, v.z); v.mesh.rotation.y = v.a; }
   }
   // light cones for the light map
   cones() {
