@@ -17,7 +17,7 @@ import { Platform } from './platform.js';
 import { UI } from './ui.js';
 import { RULES as K, GADGETS, SKILLS, DEN, NOUP, gadgetMax, stats, spent, skillState } from './config.js';
 import { PLACES, level, daily, endless, today, lootFor, tune, progress, nextLevel, pieces, allStars, STORY } from './levels.js';
-import { HATS, hatMesh } from './hats.js';
+import { HATS, hatMesh, leaf } from './hats.js';
 import { checkGoals } from './goals.js';
 
 const canvas = document.getElementById('game'), saved = Platform.load() || {};
@@ -90,7 +90,7 @@ const val = t => Math.round(LOOT[t].value * S.l.pay / 5) * 5;
 let lootId = 0; const FAIR = { up: { ...NOUP, pack: 2, legs: 1, glue: 2, arms: 1 }, sk: { dash: 1 } }; // with friends everybody is equally good
 function clearLoot() { if (S) for (const l of [...S.loot, ...tower.items, ...S.fall, ...(S.show || [])]) { scene.remove(l.mesh); l.mesh.userData.outline.material.dispose(); } }
 function newRound(l, plan) { // plan = how the host of a party filled the house
-  clearLoot(); tower.reset(); st = stats(team ? FAIR : save); tower.cap = st.cap; tower.grip = st.grip; const first = save.rounds === 0 && l.id === 0, D = MAP.def;
+  clearLoot(); tower.reset(); if (leafy) leafy.visible = false; st = stats(team ? FAIR : save); tower.cap = st.cap; tower.grip = st.grip; const first = save.rounds === 0 && l.id === 0, D = MAP.def;
   S = { mode: 'play', l, t: 0, intro: 1, noise: 0, quietT: 0, loot: [], fall: [], first, near: null, tut: first ? 0 : -1, warned: false, dawn: false, dogWoke: false, last: { x: 0, z: 0 }, endT: 0, ownWoke: false, ran: false, chased: false, spotted: false, dropped: false, hid: 0, box: 0, slow: 0, dash: 0, cd: {}, vanish: !!st.sk.vanish, saved: !st.sk.balance, fuse: st.sk.fuse ? 45 : 0, thunder: 0, nextThunder: rnd(5, 8), stars: team ? 0 : save.stars, music: 0, night: l.w || 'calm', prog: [0, 0, 0] };
   S.c = tune(l, st, S.stars, K); if (team) { S.c.sunrise = TIME; if (plan) S.t = +plan.t || 0; } lights.power(S.night !== 'dark'); rain.visible = S.night === 'storm'; Sound.rain(S.night === 'storm');
   Object.assign(P, { x: START.x, z: START.z, vx: 0, vz: 0, a: -.25, spd: 0, run: 0, panic: 0, creak: -1 }); coon.root.rotation.y = P.a; coon.root.visible = true; box.visible = nose.visible = false;
@@ -267,13 +267,16 @@ function dress() { // everything in the den that depends on your progress
   shadows.dirty = true; const have = pieces(save), n = have.filter(Boolean).length, g = new Geo(2); g.cyl(.62, .7, .34, 0x8a93b8, 0, 0, 0, { rs: 22 }).cyl(.56, .6, .08, 0xb8bfe0, 0, .33, 0, { rs: 22 }); const ped = g.mesh(); can = new THREE.Group(); can.position.set(2.75, 0, 4.1); can.add(ped); const c = new THREE.Group(); c.position.y = .41; can.add(c); if (n) { c.add(canMesh(have).mesh(1)); can.userData.c = c; } if (n < 5) c.add(new THREE.Mesh(canMesh(have.map(h => !h)).geometry(), GHOST)); denG.add(can); // missing pieces are a shadow of themselves
   const spots = [[5.95, 4.7, -.3], [3.3, 6.3, .3], [6.2, 6, -.5], [1.8, 5.2, .6], [7.1, 5, -.7]]; for (let i = 0; i < n; i++) { const b = kid(); b.position.set(spots[i][0], 0, spots[i][1]); b.rotation.y = spots[i][2]; b.scale.setScalar(.42 + (i % 3) * .05); b.userData = { p: i * 1.7, y: 0 }; denG.add(b); babies.push(b); }
 }
+// a red leaf lies in the grass near the den. Whoever taps it gets it as a hat
+const LEAF = [6.2, 3.2]; let leafy = null; const leafUp = () => { const on = S.mode === 'menu' && !save.hats.leaf; if (on && !leafy) { const g = new Geo(2); leaf(g, 0, .62, 0); leafy = g.mesh(1); leafy.position.set(LEAF[0], .13, LEAF[1]); leafy.rotation.set(-1.15, 0, .5); scene.add(leafy); } if (leafy) leafy.visible = on; };
+canvas.addEventListener('pointerup', e => { if (!S || S.mode !== 'menu' || !leafy?.visible || ui.sh) return; const p = project(LEAF[0], .15, LEAF[1]); if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > Math.max(28, innerHeight * .055)) return; save.hats.leaf = 1; save.hat = 'leaf'; wear('leaf'); store(); leafUp(); party = 2.6; Sound.play('learn', 1); Sound.play('fanfare', .7); fx.sparkle(LEAF[0], .4, LEAF[1], 26, 0xff6a7a); fx.confetti(P.x, 1.5, P.z); fx.word('LUCKY LEAF!', P.x, 2.3, P.z + .6, { c: '#ff8a96', s: .55, d: 2.4 }); });
 function menu() {
   clearLoot(); foes.clear(); place('den'); tower.reset(); st = stats(save); safe.visible = plinth.visible = box.visible = arrow.visible = nose.visible = false; S = { mode: 'menu', loot: [], fall: [], l: level(0), t: 0, noise: 0, stars: save.stars, night: 'calm' }; Platform.gameplayStop(); Platform.context(null); input.grabQ = 0; Object.assign(P, { x: HOME.x, z: HOME.z, a: -.15, vx: 0, vz: 0, spd: 0 }); party = 0; showTop = 0; wide = 0; Sound.rain(false); rain.visible = false;
   const seen = Object.keys(save.seen).filter(t => LOOT[t] && (!LOOT[t].wide || t === 'tv')), pool = shuffle([...new Set([...seen, 'pizza', 'duck', 'teddy', 'toaster'])]).slice(0, 5).sort((a, b) => LOOT[b].w - LOOT[a].w);
-  S.show = pool.map(t => { const mesh = lootMesh(t); mesh.visible = false; scene.add(mesh); return { type: t, def: LOOT[t], mesh, x: P.x, y: 1, z: P.z, vx: 0, vz: 0 }; }); tower.cap = 30; ui.menu();
+  S.show = pool.map(t => { const mesh = lootMesh(t); mesh.visible = false; scene.add(mesh); return { type: t, def: LOOT[t], mesh, x: P.x, y: 1, z: P.z, vx: 0, vz: 0 }; }); tower.cap = 30; ui.menu(); leafUp();
 }
 function menuStep(dt) {
-  if (Math.random() < dt * .35) Sound.play('cricket', rnd(.4, 1)); party = Math.max(0, party - dt); coon.root.position.set(P.x, 0, P.z); coon.root.rotation.y = P.a; const w = Math.sin(time * 1.3);
+  if (leafy?.visible) { leafy.rotation.z = .5 + Math.sin(time * 1.4) * .06; if (Math.random() < dt * .5) fx.sparkle(LEAF[0], .3, LEAF[1], 1, 0xffb0b8); } if (Math.random() < dt * .35) Sound.play('cricket', rnd(.4, 1)); party = Math.max(0, party - dt); coon.root.position.set(P.x, 0, P.z); coon.root.rotation.y = P.a; const w = Math.sin(time * 1.3);
   coon.update(dt, { speed: 0, run: 0, load: .3, stress: 0, panic: 0, mode: party > 0 ? 'dance' : 'play', lookX: Math.sin(time * .7), lookY: 0 }); coon.body.scale.set(1, 1, 1); if (!party) { coon.head.rotation.y = -.25 + Math.sin(time * .6) * .25; coon.body.rotation.z = w * .05; }
   basePoint(); if (showTop < S.show.length && time > (S.nextShow || 0)) { const l = S.show[showTop++]; S.nextShow = time + .16; l.mesh.visible = true; tower.update(dt, basePt, P.a, 0); tower.push(l); l.fx = P.x - 3; l.fy = 5; l.fz = P.z; }
   tower.update(dt, basePt, P.a, w * .07 + (party ? Math.sin(time * 9.4) * .05 : 0)); if (Math.random() < dt * 1.5) fx.sparkle(P.x + rnd(-1, 1), rnd(1, 3), P.z, 1);
