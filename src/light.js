@@ -12,8 +12,8 @@ export class Lights {
     U.lightMap.value = this.rt.texture;
     this.scene = new THREE.Scene();
     this.cam = new THREE.OrthographicCamera(LM.x0, LM.x0 + LM.w, -LM.z0, -(LM.z0 + LM.h), -10, 10); // x right, y = -z
-    const bg = new THREE.Mesh(new THREE.PlaneGeometry(LM.w, LM.h).translate(LM.x0 + LM.w / 2, -(LM.z0 + LM.h / 2), 0), new THREE.MeshBasicMaterial({ map: this.bake(), depthTest: false, depthWrite: false }));
-    bg.renderOrder = 0; this.scene.add(bg);
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(LM.w, LM.h).translate(LM.x0 + LM.w / 2, -(LM.z0 + LM.h / 2), 0), this.bgMat = new THREE.MeshBasicMaterial({ map: this.on = this.bake(1), depthTest: false, depthWrite: false }));
+    this.off = this.bake(.1); bg.renderOrder = 0; this.scene.add(bg);
     // torch: a fan of rays that stops at walls. The lit shape is exactly what the owner can see.
     const g = new THREE.BufferGeometry(); this.pos = new Float32Array((RAYS + 1) * 3); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     const idx = []; for (let i = 1; i < RAYS; i++) idx.push(0, i, i + 1); g.setIndex(idx);
@@ -30,14 +30,15 @@ export class Lights {
     this.glow = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), glowMat('.55', '.62', '.95', '.34')); this.glow.renderOrder = 2; this.scene.add(this.glow);
     this.stash = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6.5), glowMat('.35', '1.', '.55', '.55')); this.stash.renderOrder = 2; this.scene.add(this.stash);
   }
-  bake() {
+  power(on) { this.bgMat.map = on ? this.on : this.off; this.bgMat.needsUpdate = true; U.lampOff.value = on ? 0 : 1; }
+  bake(power) {
     const S = 16, c = document.createElement('canvas'); c.width = LM.w * S; c.height = LM.h * S; const x = c.getContext('2d');
     x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.scale(S, S); x.translate(-LM.x0, -LM.z0); x.globalCompositeOperation = 'lighter';
     const J = 10; // several slightly moved copies = soft shadow edges
     for (const l of lamps) for (let j = 0; j < J; j++) {
       const a0 = j / J * 6.283, ox = l.x + Math.cos(a0) * .16, oz = l.z + Math.sin(a0) * .16;
       x.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.2832, d = ray(ox, oz, Math.cos(a), Math.sin(a), l.r) + .3; x.lineTo(ox + Math.cos(a) * d, oz + Math.sin(a) * d); } x.closePath();
-      const g = x.createRadialGradient(ox, oz, 0, ox, oz, l.r), col = k => `rgba(${l.c.map(v => Math.round(v * 255 * k)).join()},${1 / J})`;
+      const g = x.createRadialGradient(ox, oz, 0, ox, oz, l.r), col = k => `rgba(${l.c.map(v => Math.round(v * 255 * k * power)).join()},${1 / J})`;
       g.addColorStop(0, col(.95)); g.addColorStop(.35, col(.52)); g.addColorStop(.7, col(.16)); g.addColorStop(1, col(0)); x.fillStyle = g; x.fill();
     }
     // moonlight falling through the windows

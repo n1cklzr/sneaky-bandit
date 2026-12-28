@@ -1,6 +1,6 @@
 // All sound is made by the computer itself: no files to download.
 import { clamp } from './geo.js';
-let ac = null, master, sfx, music, wet, noiseBuf, muted = false, next = 0, stepN = 0, tension = 0, chase = 0, playing = false;
+let ac = null, master, sfx, music, wet, noiseBuf, muted = false, next = 0, stepN = 0, tension = 0, chase = 0, playing = false, rainG = null, wantRain = false;
 const now = () => ac.currentTime;
 
 export const Sound = {
@@ -12,13 +12,15 @@ export const Sound = {
       master = ac.createGain(); master.gain.value = muted ? 0 : .8; master.connect(comp); sfx = ac.createGain(); sfx.gain.value = .9; sfx.connect(master); music = ac.createGain(); music.gain.value = .42; music.connect(master);
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const ir = ac.createBuffer(2, ac.sampleRate * .9, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } const cv = ac.createConvolver(); cv.buffer = ir; wet = ac.createGain(); wet.gain.value = .16; wet.connect(cv); cv.connect(master);
-      sfx.connect(wet); music.connect(wet); next = now() + .1; setInterval(tick, 60);
+      sfx.connect(wet); music.connect(wet); next = now() + .1; setInterval(tick, 60); if (wantRain) this.rain(true);
     }
     if (ac.state !== 'running') ac.resume().catch(() => {});
   },
   mute(v) { muted = v; if (ac) master.gain.setTargetAtTime(v ? 0 : .8, now(), .03); },
   hidden(h) { if (ac) h ? ac.suspend() : ac.resume().catch(() => {}); },
+  duck(on) { if (ac) { music.gain.setTargetAtTime(on ? .15 : .42, now(), .1); } },
   mood(t, c, on) { tension = t; chase = c; playing = on; },
+  rain(on) { if (!ac) { wantRain = on; return; } wantRain = on; if (on && !rainG) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(); rainG = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = .4; rainG.gain.value = 0; s.connect(f); f.connect(rainG); rainG.connect(master); s.start(); } if (rainG) rainG.gain.setTargetAtTime(on ? .09 : 0, now(), .5); },
   play(name, v = 1, p = 1) { if (ac && ac.state === 'running' && !muted && v > .02 && S[name]) S[name](now(), v, p); },
 };
 
@@ -54,6 +56,14 @@ const S = {
   win: (t, v) => { [[0, 523], [.12, 659], [.24, 784], [.36, 1047], [.56, 880], [.68, 1047], [.84, 1319]].forEach(([d, f]) => { tone(t + d, f, f, .3, .2 * v, 'square'); tone(t + d, f / 2, f / 2, .3, .24 * v, 'triangle'); }); for (const f of [262, 330, 392]) tone(t + .84, f, f, .9, .14 * v, 'triangle'); },
   lose: (t, v) => { [[0, 311, 311], [.32, 294, 294], [.64, 277, 277], [.96, 262, 233]].forEach(([d, f, e], i) => { const l = i === 3 ? 1.1 : .3; for (const m of [1, 2.003]) { const o = tone(t + d, f * m / 1, e * m, l, .13 * v / m, 'sawtooth', sfx, .03)[0]; if (i === 3) { const w = ac.createOscillator(), g = ac.createGain(); w.frequency.value = 6; g.gain.value = 9; w.connect(g); g.connect(o.frequency); w.start(t + d); w.stop(t + d + l); } } }); },
   rooster: (t, v) => { voice(t, 420, 620, .16, 1.2 * v, 900, 1700); voice(t + .2, 560, 700, .18, 1.2 * v, 1000, 1900); voice(t + .42, 720, 860, .5, 1.4 * v, 1100, 2100, 900, 1700); voice(t + .92, 820, 480, .4, 1.1 * v, 1000, 1800, 600, 1300); },
+  thunder: (t, v) => { hiss(t, .12, .9 * v, 'highpass', 900, .7, 2500); hiss(t + .03, 2.6, 1.5 * v, 'lowpass', 420, .8, 70, sfx, .06); tone(t, 70, 28, 1.8, .9 * v); hiss(t + .5, 1.6, .7 * v, 'lowpass', 200, 1, 60, sfx, .3); },
+  smoke: (t, v) => { tone(t, 260, 60, .16, .6 * v); hiss(t, .9, .7 * v, 'lowpass', 2600, .8, 300, sfx, .02); },
+  cough: (t, v) => { for (const d of [0, .22, .5]) { voice(t + d, 190, 120, .12, 1.3 * v, 550, 1100); hiss(t + d, .1, .35 * v, 'bandpass', 1200, 1.2); } },
+  nom: (t, v) => { for (let i = 0; i < 4; i++) { hiss(t + i * .17, .07, .5 * v, 'bandpass', 1500, 2, 600); tone(t + i * .17, 190, 120, .06, .3 * v, 'triangle'); } },
+  alarm: (t, v) => { for (let i = 0; i < 6; i++) { tone(t + i * .26, 880, 880, .12, .2 * v, 'square'); tone(t + i * .26 + .13, 660, 660, .12, .2 * v, 'square'); } },
+  disco: (t, v, p) => { tone(t, 120, 45, .12, .6 * v); tone(t, 523 * p, 523 * p, .1, .14 * v, 'square'); tone(t + .12, 784 * p, 784 * p, .1, .12 * v, 'square'); hiss(t + .24, .05, .2 * v, 'highpass', 7000); },
+  oink: (t, v) => { voice(t, 210, 330, .1, 1.2 * v, 700, 1500); voice(t + .13, 260, 180, .16, 1.2 * v, 600, 1300); },
+  star: (t, v) => [784, 988, 1319].forEach((f, i) => tone(t + i * .08, f, f, .25, .18 * v, 'triangle')),
   whoosh: (t, v) => hiss(t, .3, .22 * v, 'bandpass', 500, 1.2, 2200, sfx, .12),
 };
 

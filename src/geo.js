@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 export const LM = { x0: -18, z0: -14, w: 36, h: 32 }; // world area covered by the light map
 export const U = {
-  lightMap: { value: null }, player: { value: new THREE.Vector3(0, 0, 99) }, time: { value: 0 },
+  lightMap: { value: null }, player: { value: new THREE.Vector3(0, 0, 99) }, time: { value: 0 }, lampOff: { value: 0 },
 };
 
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -63,7 +63,7 @@ export class Geo {
 }
 
 function patch(shader, sink) {
-  Object.assign(shader.uniforms, { uLM: U.lightMap, uPlayer: U.player });
+  Object.assign(shader.uniforms, { uLM: U.lightMap, uPlayer: U.player, uOff: U.lampOff });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>
       attribute vec2 aMat; varying vec2 vMat; varying vec3 vW; varying vec3 vWN; uniform vec3 uPlayer;`)
@@ -75,7 +75,7 @@ function patch(shader, sink) {
       vW=(modelMatrix*vec4(transformed,1.)).xyz;`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform sampler2D uLM; varying vec2 vMat; varying vec3 vW; varying vec3 vWN;`)
+      uniform sampler2D uLM; uniform float uOff; varying vec2 vMat; varying vec3 vW; varying vec3 vWN;`)
     .replace('#include <opaque_fragment>', `
       vec3 wn=normalize(vWN), vd=normalize(cameraPosition-vW);
       vec2 luv=vec2((vW.x-(${LM.x0.toFixed(1)}))/${LM.w.toFixed(1)}, 1.-(vW.z-(${LM.z0.toFixed(1)}))/${LM.h.toFixed(1)});
@@ -87,7 +87,8 @@ function patch(shader, sink) {
         float s=smoothstep(.55,.95,dot(rf,normalize(vec3(-.45,.8,.35))));
         float b=.5+.5*sin(rf.y*7.+rf.x*3.);
         outgoingLight+=vMat.y*(s*vec3(1.,.97,.9)*.75+diffuseColor.rgb*b*.35+rim*.35); }
-      outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,vMat.x);
+      float gl=vMat.x; if(gl>.93&&gl<.97) gl*=1.-uOff;
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,gl);
       #include <opaque_fragment>`);
 }
 export function makeToon(opts = {}, sink = false) {

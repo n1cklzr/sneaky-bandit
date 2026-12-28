@@ -10,7 +10,9 @@ Cheeky raccoon, sleeping house, wobbly pile of loot. Plain JavaScript + three.js
 | `src/platform.js` | the only place for saving, ads and the CrazyGames SDK |
 | `src/audio.js` | all sound and music |
 | `src/level.js` | the house: layout, furniture, collisions, path finding |
-| `src/loot.js` | things to steal |
+| `src/loot.js`, `src/hats.js` | things to steal, hats |
+| `src/goals.js` | goals and their rewards |
+| `src/logo.js`, `brand/` | logo and icon |
 | `src/tower.js` | the wobbly pile |
 | `src/folk.js` | raccoon, dog and owner models + animation |
 | `src/light.js` | lamps, moonlight and torch |
