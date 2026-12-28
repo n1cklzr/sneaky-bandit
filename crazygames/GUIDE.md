@@ -84,8 +84,12 @@ The numbers they look at, and what they call good:
 - **Don't rush the first submission.** If 3 submissions in a row are refused, you have to wait 14 days. You can only have one new game in review at a time.
 - **You can restart Basic Launch once,** only in the first 7 days. Use it after fixing something big.
 - **Updates are easy.** Upload a new zip any time. During Basic Launch it is live at once.
-- **Money.** You get a share of the ad income. It is paid out once you have at least 100 euros.
+- **Money.** You get a share of the ad income, only after Full Launch. The terms don't name a fixed percentage. It is paid out once you have at least 100 euros, and you pay your own taxes. Money you don't claim for about 2 years is lost.
 - **The game stays yours.** It can also stay on your own website.
+- **Extra 50%, if you want.** You can choose to be only on CrazyGames for the first 2 months after Full Launch. Then you earn 50% more in those months. Your own web link would probably have to go offline for that time, so ask them first.
+- **It is a contract.** It runs for 1 year after Full Launch and then renews every year. To stop, email developer-relations@crazygames.com at least 1 month before the year ends.
+- **You promise the game is original.** If somebody proves something was copied, you are responsible, not CrazyGames. The characters, sounds and houses were made for this game. The 3D engine and the two fonts are free to use, and their licences are inside the zip. The game was made with AI help; the terms don't mention AI, but if they ask, just say so.
+- **Under 18?** The terms don't give a minimum age, but this is a contract with tax details. Let a parent read it and make the account with you.
 - **Don't call it a kids' game.** The CrazyGames audience is 13 and older, and they refuse games made for kids.
 - **Keep it clean.** No links to other sites, no other ads, no own fullscreen button. The game follows all of this now.
 
