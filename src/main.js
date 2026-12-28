@@ -332,6 +332,7 @@ const pg = { scene, P, coon, tower, fx, foes, get S() { return S; }, get time() 
   tint: c => coon.tint(c?.[1], c?.[2]), emptied() { for (const l of tower.items) { trash(l); save.seen[l.type] = (save.seen[l.type] || 0) + 1; } tower.reset(); ui.pile(0, 0, 0, null, st); },
   limp(dt) { coon.root.position.set(P.x, .55, P.z); coon.update(dt, { speed: 0, run: 0, load: 0, stress: 1, panic: 1, mode: 'caught' }); coon.root.position.y = .55; },
   begin(l, plan, then) { if (ui.inMenu) ui.shut(); else ui.sheet(null); if (paused) pause(false); ui.pause(false); ui.travel(l, () => { if (!team) return; if (!MAP || MAP.id !== l.place.id) place(l.place.id); newRound(l, plan); then(); last = performance.now(); }); },
+  get deck() { return save.deck = save.deck || {}; }, store: () => store(),
   earn(v, quiet) { save.coins += v; if (!quiet) store(); }, // yours at once, whatever happens to the party
   over(win) { S.mode = 'rest'; S.endT = 0; if (tower.items.length) pg.emptied(); P.out = P.hid = P.slip = 0; arrow.visible = false; store(); ui.pause(false); Platform.gameplayStop(); if (win) { fx.confetti(P.x, 1.5, P.z); Platform.happy(); } } };
 async function partyOpen(code) { // code = join that party, nothing = start one
