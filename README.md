@@ -27,6 +27,8 @@ The game: 5 places with 5 nights each, 3 stars per night. Stars open new places 
 | `src/audio.js` | all sound and music |
 | `src/start.js` | shows the logo, gets the saved game, starts `main.js` |
 | `src/party.js` | Raccoon Rumble: 2 to 4 friends in one house |
+| `src/twists.js` | the 8 twists, mystery boxes, items and awards |
+| `src/bots.js` | computer raccoons for free seats |
 | `src/net.js` | connects friends by party code (WebRTC, through PeerJS's free meeting point) |
 | `src/platform.js` | the only place for saving, ads and the CrazyGames SDK |
 | `src/*.webp` | small pictures of loot, hats, den items and places (rendered from the game itself) |

@@ -113,7 +113,7 @@ function thing(type, x, y, z) { const mesh = lootMesh(type); mesh.position.set(x
 
 /* ---------- noise ---------- */
 function noise(n, x, z, o = {}) {
-  if (S.mode !== 'play') return; if (team && !team.host) { if (n > 2.5) ui.bumpNoise(n); team.noise(n, x, z, o); return; } if (team) n /= 1 + .6 * team.mates.size; /* more paws, more noise: the house gets used to it */ if (S.thunder > 0 && !o.raw) { if (n > 2.5) fx.word('shh… thunder!', x, 1.6, z, { s: .45, c: '#bfe0ff' }); return; } n *= o.raw ? 1 : st.quiet * S.c.ears * (S.night === 'storm' ? .8 : 1);
+  if (S.mode !== 'play') return; if (team && !team.host) { if (n > 2.5) ui.bumpNoise(n); team.noise(n, x, z, o); return; } if (team) n /= 1 + team.mates.size; /* more paws, more noise: the house gets used to it */ if (S.thunder > 0 && !o.raw) { if (n > 2.5) fx.word('shh… thunder!', x, 1.6, z, { s: .45, c: '#bfe0ff' }); return; } n *= o.raw ? 1 : st.quiet * S.c.ears * (S.night === 'storm' ? .8 : 1);
   n *= Math.pow(1.5, foes.sleepers(x, z)); // clumsiness next to a sleeper is a bad idea
   S.noise = Math.min(100, S.noise + n); S.quietT = 0; if (n > .7) { S.last.x = x; S.last.z = z; }
   if (n > 2.5) { fx.ring(x, z, 1.5 + n * .22, n > 9 ? 0xff8a6a : 0xffffff); if (team) team.tell('r', [x, z, 1.5 + n * .22, n > 9 ? 0xff8a6a : 0xffffff]); ui.bumpNoise(n); foes.hear(x, z, n); } foes.level();
@@ -128,7 +128,8 @@ function grab(l) {
   P.squash = 1; ui.pile(value(), n, tower.load, d, st); if (S.tut >= 0 && S.tut < 3) S.tut = 3;
 }
 const plain = () => tower.items.reduce((a, i) => a + i.val * (i.type === S.want ? K.want : 1), 0);
-const value = () => Math.round(plain() * (1 + st.greed * Math.max(0, tower.items.length - 1)) * (1 + K.starPay * S.stars) * (S.night === 'dark' ? 1.25 : 1) * st.sell * st.den * st.tail);
+const worth = L => Math.round(L.reduce((a, i) => a + i.val * (i.type === S.want ? K.want : 1), 0) * (1 + st.greed * Math.max(0, L.length - 1)) * (team && team.fun ? team.fun.mult : 1)); // with friends
+const value = () => team ? worth(tower.items) : Math.round(plain() * (1 + st.greed * Math.max(0, tower.items.length - 1)) * (1 + K.starPay * S.stars) * (S.night === 'dark' ? 1.25 : 1) * st.sell * st.den * st.tail);
 function drop(i, dx = 0, dz = 0) {
   const L = tower.breakAt(i); if (!L.length) return; L.forEach((l, j) => { l.x = l.mesh.position.x; l.y = l.mesh.position.y; l.z = l.mesh.position.z; l.vx = clamp(l.vx, -3, 3) * .8 + P.vx * .5 + dx + rnd(-.7, .7); l.vz = clamp(l.vz, -3, 3) * .8 + P.vz * .5 + dz + rnd(-.7, .7); l.vy = 1.4 + j * .35; l.hits = 0; l.sx = rnd(-6, 6); l.sz = rnd(-6, 6); l.mesh.scale.setScalar(1); S.fall.push(l); });
   if (team) team.dropped(L); if (S.mode === 'play') { S.dropped = true; fx.word(pick(['WHOOPS!', 'OH NO!', 'OOPSIE!']), P.x, 2.4, P.z, { c: '#ff9f7a', s: .8 }); } P.panic = 1; ui.pile(value(), tower.items.length, tower.load, null, st);
@@ -140,7 +141,7 @@ const crash = (...a) => { if (!team || team.host) noise(...a); }; // with friend
 function updateFalling(dt) {
   for (let i = S.fall.length - 1; i >= 0; i--) {
     const l = S.fall[i], m = l.mesh; l.vy -= 17 * dt; const h = collide(l.x + l.vx * dt, l.z + l.vz * dt, .32); if (h.any) { l.vx *= .4; l.vz *= .4; } l.x = h.x; l.z = h.z; l.y += l.vy * dt; m.rotation.x += l.sx * dt; m.rotation.z += l.sz * dt;
-    if (l.y < 0) { l.y = 0; if (!l.hits++) { const heavy = l.def.w; Sound.play('clatter', .5 + heavy * .1, l.def.legendary ? .6 : rnd(.85, 1.2)); if (l.def.legendary) Sound.play('clang', 1); if (l.def.squeak) Sound.play('squeak', 1); fx.puff(l.x, .1, l.z, 9, .22); if (S.mode === 'play' && time - (S.crashT || -9) > .35) S.crashT = time, fx.word(pick(['CRASH!', 'CLONK!', 'CLATTER!', 'BONK!']), l.x, 1.1, l.z, { s: .55 + heavy * .03, c: '#fff' }); shake = Math.max(shake, .16 + heavy * .02); if (l.lure) { l.lure = 0; fx.ring(l.x, l.z, 5, 0xffd35c); if (foes.lure(l.x, l.z)) S.threw = true; crash(3, l.x, l.z); } else crash(6 + heavy * 1.6, l.x, l.z); } l.vy = -l.vy * .36; l.vx *= .5; l.vz *= .5; l.sx *= .3; l.sz *= .3; if (l.vy < .9) { m.rotation.set(0, m.rotation.y, 0); l.settle = 1; S.fall.splice(i, 1); S.loot.push(l); l.tw = rnd(1); l.y = 0; if (team) team.settled(l); } }
+    if (l.y < 0) { l.y = 0; if (!l.hits++) { const heavy = l.def.w; Sound.play('clatter', .5 + heavy * .1, l.def.legendary ? .6 : rnd(.85, 1.2)); if (l.def.legendary) Sound.play('clang', 1); if (l.def.squeak) Sound.play('squeak', 1); fx.puff(l.x, .1, l.z, 9, .22); if (S.mode === 'play' && time - (S.crashT || -9) > .35) S.crashT = time, fx.word(pick(['CRASH!', 'CLONK!', 'CLATTER!', 'BONK!']), l.x, 1.1, l.z, { s: .55 + heavy * .03, c: '#fff' }); shake = Math.max(shake, .16 + heavy * .02); if (l.lure) { l.lure = 0; fx.ring(l.x, l.z, 5, 0xffd35c); if (foes.lure(l.x, l.z)) S.threw = true; crash(3, l.x, l.z); } else if (!l.sky) crash(6 + heavy * 1.6, l.x, l.z); else l.sky = 0; } l.vy = -l.vy * .36; l.vx *= .5; l.vz *= .5; l.sx *= .3; l.sz *= .3; if (l.vy < .9) { m.rotation.set(0, m.rotation.y, 0); l.settle = 1; S.fall.splice(i, 1); S.loot.push(l); l.tw = rnd(1); l.y = 0; if (team) team.settled(l); } }
     m.position.set(l.x, l.y, l.z);
   }
 }
@@ -148,13 +149,13 @@ function updateFalling(dt) {
 /* ---------- player ---------- */
 const basePt = new THREE.Vector3();
 function updatePlayer(dt) {
-  input.update(dt, P.x, P.z); const load = tower.load, slow = 1 / (1 + .55 * load), mag = Math.hypot(input.x, input.z), run = input.run; let top = (run ? K.run / (1 + load * load * .2) : K.sneak) * st.speed * slow; const chased = !!foes.chaser || foes.dogState === 'chase'; if (run && chased) top *= st.wind; if (!run) top = Math.max(top, .95); if (S.box > 0) { if (run && mag > .3) openBox(); else top *= .45; }
-  const tx = input.x * top, tz = input.z * top, acc = (mag > .05 ? (run ? 11 : 9) : 12) / (1 + load * .3); const f = 1 - Math.exp(-acc * dt); P.vx += (tx - P.vx) * f; P.vz += (tz - P.vz) * f; if (S.tut === 0 && mag > .2 && S.t > .5) S.tut = 1;
+  input.update(dt, P.x, P.z); if (team && (S.t < 0 || P.slip > 0)) { input.x = input.z = 0; input.grabQ = 0; } const load = tower.load, slow = 1 / (1 + .55 * load), mag = Math.hypot(input.x, input.z), run = input.run; let top = (run ? K.run / (1 + load * load * .2) : K.sneak) * st.speed * slow; const chased = !!foes.chaser || foes.dogState === 'chase'; if (run && chased) top *= st.wind; if (!run) top = Math.max(top, .95); if (P.boost > 0) top = Math.max(top * 1.5, 6); if (S.box > 0) { if (run && mag > .3) openBox(); else top *= .45; }
+  const tx = input.x * top, tz = input.z * top, acc = (mag > .05 ? (run ? 11 : 9) : 12) / (1 + load * .3) * (team && team.fun && team.fun.ice ? .13 : P.slip > 0 ? .2 : 1); const f = 1 - Math.exp(-acc * dt); P.vx += (tx - P.vx) * f; P.vz += (tz - P.vz) * f; if (S.tut === 0 && mag > .2 && S.t > .5) S.tut = 1;
   if (S.dash > 0) { S.dash -= dt; P.vx = S.dx * 11.5; P.vz = S.dz * 11.5; tower.carry(P.vx * dt * .93, P.vz * dt * .93); fx.add({ x: P.x, y: rnd(.2, 1.2), z: P.z, s: .5, d: .35, c: 0xbfe6ff, a: .6 }); if (S.dash <= 0) { P.vx *= .35; P.vz *= .35; } }
   const h = collide(P.x + P.vx * dt, P.z + P.vz * dt, .36); P.x = h.x; P.z = h.z; P.bumpT -= dt;
   if (h.any) { const into = -(P.vx * h.nx + P.vz * h.nz); if (into > 0) { P.vx += h.nx * into; P.vz += h.nz * into; } if (into > 2.9 && P.bumpT < 0) { P.bumpT = .55; Sound.play('bump', clamp(into / 5)); fx.word('BONK!', P.x, 1.7, P.z, { s: .6, c: '#ffd0a0' }); fx.puff(P.x - h.nx * .3, .5, P.z - h.nz * .3, 6); shake = .18; const soft = st.sk.bounce ? .35 : 1; tower.shove(-h.nx * into * .75 * soft, -h.nz * into * .75 * soft); P.vx += h.nx * 2.2; P.vz += h.nz * 2.2; noise((5 + Math.min(into, 5) * .8 + load * 2.5) * soft, P.x, P.z); P.panic = Math.max(P.panic, .6); } }
   P.spd = Math.hypot(P.vx, P.vz); const rk = clamp((P.spd - K.sneak * st.speed * slow * 1.12) / 1.2); P.run = damp(P.run, run ? Math.max(rk, .4 * mag) : 0, 9, dt); if (P.spd > .25 && mag > .05) P.a = angDamp(P.a, Math.atan2(P.vx, P.vz), 13, dt);
-  coon.root.position.set(P.x, 0, P.z); coon.root.rotation.y = P.a; P.panic = damp(P.panic, chased ? .8 : 0, 3, dt);
+  coon.root.position.set(P.x, 0, P.z); coon.root.rotation.y = P.a + (P.slip > 0 ? P.slip * P.slip * 15.5 : 0); P.panic = damp(P.panic, chased ? .8 : 0, 3, dt);
   let lx = 0, ly = 0; if (S.near) { const a = Math.atan2(S.near.x - P.x, S.near.z - P.z) - P.a; lx = Math.sin(a); } if (tower.stress > .5) ly = 1;
   coon.update(dt, { speed: P.spd, run: P.run, load, stress: tower.stress, panic: P.panic, mode: 'play', lookX: lx, lookY: ly });
   if (coon.step) { // every footstep: loud when running, louder when loaded
@@ -167,7 +168,7 @@ function updatePlayer(dt) {
   let on = -1; for (let i = 0; i < creaks.length; i++) if (Math.abs(P.x - creaks[i][0]) < .72 && Math.abs(P.z - creaks[i][1]) < .5) on = i; if (on >= 0 && on !== P.creak && P.spd > .3 && !st.sk.light) { Sound.play('creak', 1); fx.word('CREEEAK', P.x, .9, P.z, { s: .5, c: '#ffcf9a', d: 1.2 }); noise(7 + load * 2, P.x, P.z); } P.creak = on;
   // the pile
   P.squash = Math.max(0, P.squash - dt * 3.5); const sq = 1 - Math.sin(P.squash * Math.PI) * .13; coon.body.scale.set(2 - sq, sq, 2 - sq); basePoint(); const sway = Math.sin(coon.phase) * lerp(.035, .085, P.run) * clamp(P.spd / 1.5) * (1 + load * .4) * (tower.items.some(i => i.def.tippy) ? 1.7 : 1);
-  const i = tower.update(dt, basePt, P.a, sway); if (i >= 0) { if (S.saved) drop(i); else { S.saved = true; tower.steady(basePt); fx.word('PHEW!', P.x, 2.6, P.z, { c: '#8df0c4', s: .8 }); Sound.play('whoosh', 1); } }
+  const i = tower.update(dt, basePt, P.a, sway); if (i >= 0) { if (P.glue > 0 || P.boost > 0) tower.steady(basePt); else if (S.saved) drop(i); else { S.saved = true; tower.steady(basePt); fx.word('PHEW!', P.x, 2.6, P.z, { c: '#8df0c4', s: .8 }); Sound.play('whoosh', 1); } }
   if (tower.stress > .72 && !P.warn) { P.warn = true; Sound.play('creak', .35); } else if (tower.stress < .5) P.warn = false;
 }
 function basePoint(who = coon, p = P, o = basePt) { const b = who.body, s = Math.sin(p.a), c = Math.cos(p.a), back = -.41; o.ox = s * back; o.oz = c * back; o.set(p.x + s * back, b.position.y + who.root.position.y + .75 * b.scale.y, p.z + c * back); }
@@ -194,7 +195,7 @@ function gadget(id) {
 }
 function vanish() { S.hid = 3; Sound.play('smoke', 1); fx.word('VANISHED!', P.x, 2.8, P.z, { s: 1, c: '#cbb8ff', d: 1.5 }); smokePuff(30); foes.scatter(); }
 function skill(id) {
-  if (!S || S.mode !== 'play' || paused || !st.sk[id] || P.out > 0) return; if (id === 'box' && S.box > 0) return openBox(); if (S.cd[id] > 0) { Sound.play('no', .4); return; }
+  if (!S || S.mode !== 'play' || paused || !st.sk[id] || P.out > 0 || team && (S.t < 0 || P.slip > 0)) return; if (id === 'box' && S.box > 0) return openBox(); if (S.cd[id] > 0) { Sound.play('no', .4); return; }
   if (id === 'meow') { Sound.play('meow', 1); fx.word('Meow?', P.x, 2.4, P.z, { c: '#ffd0a0', s: .8, d: 1.3 }); S.noise = Math.max(S.dawn ? 60 : 0, S.noise - 30); foes.meow(); }
   if (id === 'dash') { const m = Math.hypot(input.x, input.z); S.dx = m > .1 ? input.x / m : Math.sin(P.a); S.dz = m > .1 ? input.z / m : Math.cos(P.a); S.dash = .22; S.box = 0; Sound.play('dash', 1); fx.puff(P.x, .1, P.z, 8); noise(1.6, P.x, P.z); }
   if (id === 'box') { S.box = 9; Sound.play('box', 1); fx.puff(P.x, .4, P.z, 10, .2, 0xe8c08a); for (const m of foes.men) m.huh = 0; }
@@ -292,7 +293,7 @@ function view(dt) {
   const dawn = clamp((S.t - S.c.sunrise + 25) / 25); flash = Math.max(0, flash - dt * 1.6); const fl = flash * (.6 + .4 * Math.sin(flash * 40)); air(lerp(.27, .85, dawn), lerp(.33, .5, dawn), lerp(.91, .7, dawn), (S.night === 'dark' ? .85 : S.night === 'storm' ? 1.5 : 1.75) + fl * 3.2, lerp(.48, 1, dawn), lerp(.56, .6, dawn), lerp(1, .5, dawn), S.night === 'dark' ? 1.1 : 1.55); U.beam.value = S.night === 'dark' ? .3 : S.night === 'storm' ? .1 + fl : .2; rain.material.uniforms.c.value.set(camPos.x, camPos.z);
   box.visible = S.box > 0; if (box.visible) { box.position.set(P.x, 0, P.z); box.rotation.set(0, P.a, P.spd > .4 ? Math.sin(time * 14) * .06 : 0); }
   lights.update(P.x, P.z, foes.cones(), tower.items.length ? .75 + Math.sin(time * 4) * .25 : .45);
-  stashRing.scale.setScalar(1 + Math.sin(time * 3) * .05); stashRing.material.opacity = tower.items.length ? .9 : .45;
+  if (team) ringTo(); stashRing.scale.setScalar(1 + Math.sin(time * 3) * .05); stashRing.material.opacity = tower.items.length ? .9 : .45;
   // arrow + first-round hints
   let tgt = null; if (S.mode === 'play') { if (S.tut >= 0 && S.tut < 3) { const p = S.loot.find(l => l.type === 'pizza'); if (p) tgt = [p.x, p.y + .75, p.z]; if (S.near && S.tut < 2) S.tut = 2; } else if (tower.items.length && Math.hypot(P.x - STASH.x, P.z - STASH.z) < 9 && !(S.l.piece && !tower.items.some(i => i.def.piece))) tgt = [STASH.x, 1.1, STASH.z]; else if (S.l.piece) { const p = S.loot.find(l => l.def.piece); if (p && Math.hypot(P.x - p.x, P.z - p.z) < 10) tgt = [p.x, p.y + .9, p.z]; } }
   arrow.visible = !!tgt; if (tgt) { arrow.position.set(tgt[0], tgt[1] + Math.abs(Math.sin(time * 4)) * .28, tgt[2]); arrow.rotation.y = time * 2; }
@@ -301,7 +302,7 @@ function view(dt) {
   hud.noise = damp(hud.noise, S.noise, 12, dt); Sound.mood(clamp(hud.noise / 100), foes.chaser?.state === 'chase' ? 1 : 0, play);
   let nr = play && S.near ? { l: S.near, val: S.near.val * (S.near.type === S.want ? K.want : 1), p: project(S.near.x, S.near.y + S.near.def.h + .35, S.near.z) } : null; if (play && !nr && nearSafe()) nr = { safe: S.safe.k, can: !!st.sk.safe, p: project(S.safe.x, 1.2, S.safe.z) };
   ui.frame({ S, st, noise: hud.noise, near: nr, home: play && tower.items.length ? project(STASH.x, .5, STASH.z) : null, dog: ds, owner: ms, touch: input.touch, left: clamp(1 - S.t / S.c.sunrise), stress: tower.stress, load: tower.load, thunder: S.thunder > 0, hid: S.hid > 0 || S.box > 0 && P.spd < .4, foes: play && st.sk.eyes ? [...foes.men, ...foes.dogs].map(m => ({ man: foes.men.includes(m), look: m.look, state: m.state, p: project(m.x, 1, m.z) })) : [] });
-  if (team) ui.tags([...team.mates.values()].map(m => ({ id: m.id, name: m.name, seat: m.seat, p: project(m.P.x, 1.95 + m.tower.height, m.P.z) })));
+  if (team) ui.tags([...team.mates.values()].map(m => ({ id: m.id, name: m.name, seat: m.seat, p: project(m.P.x, 1.95 + m.tower.height + (m.up || 0), m.P.z) })));
   draw(camPos.x, camPos.z - 1);
 }
 let last = performance.now(), hold = false, paused = false;
@@ -316,25 +317,27 @@ function loop(t) {
 /* ---------- start ---------- */
 input.onFirst = () => Sound.unlock(); addEventListener('touchend', () => Sound.unlock()); addEventListener('click', () => Sound.unlock());
 document.addEventListener('visibilitychange', () => { Sound.hidden(document.hidden); last = performance.now(); if (document.hidden && !team && S && S.mode === 'play' && S.t > 0) pause(true); });
-const KEYS = { KeyQ: () => gadget('smoke'), KeyF: () => gadget('treat'), KeyP: () => pause(team ? !ui.paused : !paused), KeyE: () => { if (st.sk.dash) skill('dash'); else input.grabQ = .18; } }; for (const [id, s] of Object.entries(SKILLS)) if (s.key && !KEYS['Key' + s.key]) KEYS['Key' + s.key] = () => skill(id);
+const KEYS = { KeyQ: () => team ? team.fun && S.mode === 'play' && team.fun.press() : gadget('smoke'), KeyF: () => gadget('treat'), KeyP: () => pause(team ? !ui.paused : !paused), KeyE: () => { if (st.sk.dash) skill('dash'); else input.grabQ = .18; } }; for (const [id, s] of Object.entries(SKILLS)) if (s.key && !KEYS['Key' + s.key]) KEYS['Key' + s.key] = () => skill(id);
 addEventListener('keydown', e => { if (!e.repeat && !e.ctrlKey && !e.metaKey && S && KEYS[e.code]) KEYS[e.code](); });
 Platform.onMute(v => { Sound.mute(v || save.mute); ui.muted(v || save.mute); });
 const pay = (cost, fn) => { if (save.coins < cost) { Sound.play('no', 1); return false; } save.coins -= cost; fn(); store(); Sound.play('buy', 1); return true; };
 const leave = fn => { ui.hideResults(); if (S.story) { const k = S.story; S.story = null; save.story[k] = 1; store(); ui.story(STORY[k], pieces(save), () => fn(k)); } else fn(); }; // tell the next bit of the story first
 // between two nights is the only place for an ad, and never before the player has had a few nights of fun; nothing can be pressed until it is over
 /* ---------- playing with friends ---------- */
+const ringTo = () => { stashRing.position.set(STASH.x, .04, STASH.z); lights.setStash(STASH.x, STASH.z); };
 const WHY = { nobody: 'No party with that code. Check the letters!', offline: 'No connection. Check your internet and try again.', blocked: 'Could not reach your friend. Try another Wi-Fi or mobile data.', full: 'That party is full. 4 raccoons is the limit!', old: 'You two have different versions. Both reload the page!', gone: 'The party is over: the host left.' };
 const pg = { scene, P, coon, tower, fx, foes, get S() { return S; }, get time() { return time; }, sees, thing, trash, calm, basePoint, grab, drop, slurp, shove, value: () => value(), noise: (...a) => noise(...a), say: (t, d) => ui.say(t, d), shake: v => { shake = Math.max(shake, v); }, touch: () => input.touch, id: () => ++lootId,
+  worth, item: i => ui.item(i), twist: (id, late) => ui.twist(id, late), snap: () => camPos.set(P.x, 0, P.z), refresh: () => ui.pile(value(), tower.items.length, tower.load, null, st),
   tint: c => coon.tint(c?.[1], c?.[2]), emptied() { for (const l of tower.items) { trash(l); save.seen[l.type] = (save.seen[l.type] || 0) + 1; } tower.reset(); ui.pile(0, 0, 0, null, st); },
   limp(dt) { coon.root.position.set(P.x, .55, P.z); coon.update(dt, { speed: 0, run: 0, load: 0, stress: 1, panic: 1, mode: 'caught' }); coon.root.position.y = .55; },
   begin(l, plan, then) { if (ui.inMenu) ui.shut(); else ui.sheet(null); if (paused) pause(false); ui.pause(false); ui.travel(l, () => { if (!team) return; if (!MAP || MAP.id !== l.place.id) place(l.place.id); newRound(l, plan); then(); last = performance.now(); }); },
-  over(coins, win) { S.mode = 'rest'; S.endT = 0; if (tower.items.length) pg.emptied(); P.out = P.hid = 0; arrow.visible = false; save.coins += coins; store(); ui.pause(false); Platform.gameplayStop(); if (win) { fx.confetti(P.x, 1.5, P.z); Platform.happy(); } } };
+  over(coins, win) { S.mode = 'rest'; S.endT = 0; if (tower.items.length) pg.emptied(); P.out = P.hid = P.slip = 0; arrow.visible = false; save.coins += coins; store(); ui.pause(false); Platform.gameplayStop(); if (win) { fx.confetti(P.x, 1.5, P.z); Platform.happy(); } } };
 async function partyOpen(code) { // code = join that party, nothing = start one
   if (team) partyClose(true); if (S.mode !== 'menu') { if (paused) pause(false); ui.hideResults(); menu(); } if (!save.nick) { save.nick = randomName(); store(); }
-  const t = team = new Party(pg, { name: save.nick, hat: save.hat, gold: !!save.sk.master }, { state: q => { if (team === q) { ui.party(q); if (q.net && q.phase !== 'busy') Platform.room(q.code, q.mates.size < 3); } }, board: L => ui.board(L), left: why => { if (team === t) { partyClose(); ui.party(null, WHY[why] || WHY.offline); } } });
+  const t = team = new Party(pg, { name: save.nick, hat: save.hat, gold: !!save.sk.master }, { state: q => { if (team === q) { ui.party(q); if (q.net && q.phase !== 'busy') Platform.room(q.code, q.people < 4); } }, board: (L, tw) => ui.board(L, tw), left: why => { if (team === t) { partyClose(); ui.party(null, WHY[why] || WHY.offline); } } });
   ui.party(t); const n = await Platform.name(); if (team !== t) return; if (n) t.me.name = n; t.open(code);
 }
-function partyClose(quiet) { const t = team; if (!t) return; team = null; if (t.net) t.close(); Platform.room(null); ui.board(null); ui.tags([]); ui.pause(false); if (S.mode !== 'menu') menu(); else if (!quiet) ui.sheet(null); }
+function partyClose(quiet) { const t = team; if (!t) return; team = null; if (t.net) t.close(); else t.tidy(); ringTo(); ui.item(null); ui.twist(null); Platform.room(null); ui.board(null); ui.tags([]); ui.pause(false); if (S.mode !== 'menu') menu(); else if (!quiet) ui.sheet(null); }
 // the host's game keeps running while the host looks at another tab
 try { new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)']))).onmessage = () => { if (!document.hidden || !team || !S || S.mode === 'menu' || hold) return; const t = performance.now(), d = Math.min(.1, (t - last) / 1000); if (d < .015) return; last = t; for (let i = 0, n = Math.ceil(d * 60); i < n; i++) step(d / n); }; } catch { /* then it waits */ }
 
@@ -342,7 +345,7 @@ let waiting = false; async function between(fn) { if (waiting) return; waiting =
 ui.on = {
   set: (k, v) => settings(k, v), gfx: () => gfx, reset: () => { const keep = { set, mute: save.mute }; for (const k in save) delete save[k]; Object.assign(save, fresh(), keep); save.up = { ...NOUP }; store(); coon.goldTail(false); wear(''); clearLoot(); ui.shut(); if (paused) pause(false); place('cottage'); newRound(level(0)); },
   again: () => between(() => leave(() => begin(S.l.id))), next: () => between(() => { const n = S.next ?? S.l.id; leave(k => k === 'p4' ? menu() : begin(n)); }), play: id => { begin(id); Sound.play('win', .25); },
-  party: code => partyOpen(cleanCode(code)), partyStart: () => team && team.start(), partyClose: () => partyClose(), partyLink: () => team ? Platform.link(team.code) : '', nick: () => { save.nick = randomName(); store(); return save.nick; },
+  party: code => partyOpen(cleanCode(code)), partyStart: () => team && team.start(), partyBot: id => team && (id ? team.dropBot(id) : team.addBot()), useItem: () => KEYS.KeyQ(), partyClose: () => partyClose(), partyLink: () => team ? Platform.link(team.code) : '', nick: () => { save.nick = randomName(); store(); return save.nick; },
   menu: () => { if (team) return partyClose(); if (paused) { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } } leave(menu); }, pause: v => pause(v), gadget: id => gadget(id), skill: id => skill(id), retry: () => { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } begin(S.l.id); },
   gad: id => save.gad[id] < gadgetMax(id, save.up) ? pay(GADGETS[id].cost, () => save.gad[id]++) : (Sound.play('no', 1), false),
   hat: id => { if (id && !save.hats[id]) { if (!pay(HATS[id].cost, () => { save.hats[id] = 1; })) return false; } else Sound.play('tap', 1); save.hat = save.hat === id ? '' : id; wear(save.hat); store(); party = 1.6; return true; }, grab: () => { input.grabQ = .18; Sound.unlock(); },

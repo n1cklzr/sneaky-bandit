@@ -55,6 +55,8 @@ const S = {
   coin: (t, v, p) => { tone(t, 988 * p, 988 * p, .07, .15 * v, 'square'); tone(t + .06, 1319 * p, 1319 * p, .22, .13 * v, 'square'); },
   buy: (t, v) => { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * .06, f, f, .22, .2 * v, 'triangle')); hiss(t + .2, .35, .1 * v, 'highpass', 5000); },
   no: (t, v) => { tone(t, 200, 150, .14, .22 * v, 'square'); },
+  fart: (t, v) => { for (let i = 0; i < 11; i++) tone(t + i * .055, 120 - i * 5 + R(-14, 14), 70 - i * 2, .06, .5 * v * (1 - i / 14), 'sawtooth'); hiss(t, .6, .3 * v, 'bandpass', 420, 2, 180); },
+  boing: (t, v) => { for (let i = 0; i < 5; i++) tone(t + i * .09, 260 + i * 90, 620 + i * 90, .09, .2 * v, 'triangle'); tone(t + .5, 900, 120, .3, .25 * v, 'triangle'); },
   tap: (t, v) => tone(t, 520, 700, .06, .2 * v, 'triangle'),
   win: (t, v) => { [[0, 523], [.12, 659], [.24, 784], [.36, 1047], [.56, 880], [.68, 1047], [.84, 1319]].forEach(([d, f]) => { tone(t + d, f, f, .3, .2 * v, 'square'); tone(t + d, f / 2, f / 2, .3, .24 * v, 'triangle'); }); for (const f of [262, 330, 392]) tone(t + .84, f, f, .9, .14 * v, 'triangle'); },
   lose: (t, v) => { [[0, 311, 311], [.32, 294, 294], [.64, 277, 277], [.96, 262, 233]].forEach(([d, f, e], i) => { const l = i === 3 ? 1.1 : .3; for (const m of [1, 2.003]) { const o = tone(t + d, f * m / 1, e * m, l, .13 * v / m, 'sawtooth', sfx, .03)[0]; if (i === 3) { const w = ac.createOscillator(), g = ac.createGain(); w.frequency.value = 6; g.gain.value = 9; w.connect(g); g.connect(o.frequency); w.start(t + d); w.stop(t + d + l); } } }); },
