@@ -6,7 +6,7 @@ Cheeky raccoon, sleeping house, wobbly pile of loot. Plain JavaScript + three.js
 
 | File | What it is |
 |---|---|
-| `src/config.js` | name, balance numbers, upgrade prices |
+| `src/config.js` | name, balance numbers, upgrades and prices |
 | `src/platform.js` | the only place for saving, ads and the CrazyGames SDK |
 | `src/audio.js` | all sound and music |
 | `src/level.js` | the house: layout, furniture, collisions, path finding |

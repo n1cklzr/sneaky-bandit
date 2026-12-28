@@ -10,12 +10,12 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { Platform } from './platform.js';
 import { UI } from './ui.js';
-import { RULES as K, GADGETS, stats } from './config.js';
+import { RULES as K, GADGETS, NOUP, gadgetMax, stats } from './config.js';
 import { HATS, hatMesh } from './hats.js';
 import { checkGoals } from './goals.js';
 
 const canvas = document.getElementById('game');
-const save = Object.assign({ coins: 0, up: { pack: 0, paws: 0, legs: 0 }, rounds: 0, best: 0, mute: false, stars: 0, gad: { smoke: 1, treat: 1 }, seen: {}, hats: {}, hat: '', goals: {}, goalsDone: {}, tips: {} }, Platform.load() || {});
+const save = Object.assign({ coins: 0, up: {}, rounds: 0, best: 0, mute: false, stars: 0, gad: { smoke: 1, treat: 1 }, seen: {}, hats: {}, hat: '', goals: {}, goalsDone: {}, tips: {} }, Platform.load() || {}); save.up = { ...NOUP, ...save.up };
 const store = () => Platform.save(save);
 
 /* ---------- picture ---------- */
@@ -57,9 +57,9 @@ const hud = { noise: 0 };
 
 function newRound() {
   if (S) for (const l of [...S.loot, ...tower.items, ...S.fall, ...(S.show || [])]) scene.remove(l.mesh);
-  tower.reset(); st = stats(save.up); tower.cap = st.cap; const first = save.rounds === 0;
+  tower.reset(); st = stats(save.up); tower.cap = st.cap; tower.grip = st.grip; const first = save.rounds === 0;
   S = { mode: 'play', t: 0, noise: 0, quietT: 0, loot: [], fall: [], first, near: null, tut: first ? 0 : -1, warned: false, dawn: false, dogWoke: false, last: { x: 0, z: 0 }, endT: 0, ownWoke: false, ran: false, chased: false, hid: 0, thunder: 0, nextThunder: rnd(5, 8), stars: save.stars, music: 0 };
-  const sr = K.star, n = S.stars; S.c = { dogAt: K.dogAt + sr.dogAt * n, ownerAt: K.ownerAt + sr.ownerAt * n, chase: K.owner.chase + sr.chase * n, dogChase: K.dog.chase + sr.chase * n * .5, view: K.owner.view + sr.view * n, walk: sr.walk * n, spot: 1 + sr.spot * n, ears: 1 + sr.ears * n };
+  const sr = K.star, n = S.stars; S.c = { dogAt: K.dogAt + sr.dogAt * n + st.dogAt, ownerAt: K.ownerAt + sr.ownerAt * n, chase: K.owner.chase + sr.chase * n, dogChase: K.dog.chase + sr.chase * n * .5, view: K.owner.view + sr.view * n, walk: sr.walk * n, spot: (1 + sr.spot * n) * st.unseen, ears: 1 + sr.ears * n };
   const roll = Math.random(); S.night = save.rounds < 3 ? 'calm' : save.rounds === 3 ? 'storm' : save.rounds === 4 ? 'dark' : roll < .24 ? 'storm' : roll < .44 ? 'dark' : 'calm'; lights.power(S.night !== 'dark'); rain.visible = S.night === 'storm'; Sound.rain(S.night === 'storm'); U.lampOff.value = S.night === 'dark' ? 1 : 0;
   Object.assign(P, { x: START.x, z: START.z, vx: 0, vz: 0, a: -.25, spd: 0, run: 0, panic: 0, creak: -1 }); coon.root.rotation.y = P.a;
   const bed = first ? beds[0] : pick(beds), bk = first ? baskets[3] : pick(baskets.filter(b => Math.hypot(b.x - bed.x, b.z - bed.z) > 5.2 && !(save.rounds < 3 && b.x > 5)));
@@ -159,11 +159,11 @@ function updateOwner(dt) {
 function grab(l) {
   S.loot.splice(S.loot.indexOf(l), 1); const sx = l.x, sy = l.y, sz = l.z; tower.push(l); l.fx = sx; l.fy = sy; l.fz = sz; l.squash = 0; l.mesh.userData.outline.material.uniforms.c.value.copy(ink);
   const n = tower.items.length, d = l.def; Sound.play('grab', 1, 1 + n * .07); Sound.play('whoosh', .7); fx.sparkle(sx, sy + .4, sz, d.legendary ? 30 : 9);
-  if (d.alarm) { Sound.play('alarm', 1); fx.word('ALARM!', P.x, 2.6, P.z, { c: '#ff7a5a', s: 1.1, d: 1.6 }); shake = .3; noise(48, P.x, P.z, { raw: 1 }); } else if (l.type === 'piggy') { Sound.play('oink', 1); noise(2.5, P.x, P.z); } else if (l.type === 'cactus') { Sound.play('yip', .8); fx.word('OUCH!', P.x, 2.2, P.z, { c: '#9ff0a0', s: .55 }); P.panic = 1; noise(4, P.x, P.z); } else if (d.squeak) { Sound.play('squeak', 1); fx.word('SQUEAK!', P.x, 2.2, P.z, { c: '#ffd35c', s: .55 }); noise(6, P.x, P.z); } else if (d.legendary) { Sound.play('clang', 1); fx.word('LEGENDARY!', P.x, 2.6, P.z, { c: '#ffd35c', s: 1, d: 1.6 }); noise(12, P.x, P.z); shake = .3; } else noise(.6 + d.w * .5, P.x, P.z);
+  if (d.alarm) { Sound.play('alarm', 1); fx.word('ALARM!', P.x, 2.6, P.z, { c: '#ff7a5a', s: 1.1, d: 1.6 }); shake = .3; noise(48, P.x, P.z, { raw: 1 }); } else if (l.type === 'piggy') { Sound.play('oink', 1); noise(2.5, P.x, P.z); } else if (l.type === 'cactus') { Sound.play('yip', .8); fx.word('OUCH!', P.x, 2.2, P.z, { c: '#9ff0a0', s: .55 }); P.panic = 1; noise(4, P.x, P.z); } else if (d.squeak) { Sound.play('squeak', 1); fx.word('SQUEAK!', P.x, 2.2, P.z, { c: '#ffd35c', s: .55 }); noise(6, P.x, P.z); } else if (d.legendary) { Sound.play('clang', 1); fx.word('LEGENDARY!', P.x, 2.6, P.z, { c: '#ffd35c', s: 1, d: 1.6 }); noise(12, P.x, P.z); shake = .3; } else noise((.6 + d.w * .5) * st.hands, P.x, P.z);
   P.squash = 1; ui.pile(value(), n, tower.load, d); if (S.tut >= 0 && S.tut < 3) S.tut = 3;
 }
 const plain = () => tower.items.reduce((a, i) => a + i.def.value * (i.type === S.want ? K.want : 1), 0);
-const value = () => Math.round(plain() * (1 + K.greed * Math.max(0, tower.items.length - 1)) * (1 + K.starPay * S.stars) * (S.night === 'dark' ? 1.25 : 1));
+const value = () => Math.round(plain() * (1 + K.greed * Math.max(0, tower.items.length - 1)) * (1 + K.starPay * S.stars) * (S.night === 'dark' ? 1.25 : 1) * st.sell);
 function drop(i, dx = 0, dz = 0) {
   const L = tower.breakAt(i); if (!L.length) return; L.forEach((l, j) => { l.x = l.mesh.position.x; l.y = l.mesh.position.y; l.z = l.mesh.position.z; l.vx = clamp(l.vx, -3, 3) * .8 + P.vx * .5 + dx + rnd(-.7, .7); l.vz = clamp(l.vz, -3, 3) * .8 + P.vz * .5 + dz + rnd(-.7, .7); l.vy = 1.4 + j * .35; l.hits = 0; l.sx = rnd(-6, 6); l.sz = rnd(-6, 6); l.mesh.scale.setScalar(1); S.fall.push(l); });
   if (S.mode === 'play') fx.word(pick(['WHOOPS!', 'OH NO!', 'OOPSIE!']), P.x, 2.4, P.z, { c: '#ff9f7a', s: .8 }); P.panic = 1; ui.pile(value(), tower.items.length, tower.load);
@@ -179,7 +179,7 @@ function updateFalling(dt) {
 /* ---------- player ---------- */
 const basePt = new THREE.Vector3();
 function updatePlayer(dt) {
-  input.update(dt, P.x, P.z); const load = tower.load, slow = 1 / (1 + .55 * load), mag = Math.hypot(input.x, input.z), run = input.run; let top = (run ? K.run / (1 + load * load * .2) : K.sneak) * st.speed * slow; if (!run) top = Math.max(top, .95);
+  input.update(dt, P.x, P.z); const load = tower.load, slow = 1 / (1 + .55 * load), mag = Math.hypot(input.x, input.z), run = input.run; let top = (run ? K.run / (1 + load * load * .2) : K.sneak) * st.speed * slow; if (run && (O.state === 'chase' || D.state === 'chase')) top *= st.wind; if (!run) top = Math.max(top, .95);
   const tx = input.x * top, tz = input.z * top, acc = (mag > .05 ? (run ? 11 : 9) : 12) / (1 + load * .3); const f = 1 - Math.exp(-acc * dt); P.vx += (tx - P.vx) * f; P.vz += (tz - P.vz) * f; if (S.tut === 0 && mag > .2 && S.t > .5) S.tut = 1;
   const sp0 = Math.hypot(P.vx, P.vz), h = collide(P.x + P.vx * dt, P.z + P.vz * dt, .36); P.x = h.x; P.z = h.z; P.bumpT -= dt;
   if (h.any) { const into = -(P.vx * h.nx + P.vz * h.nz); if (into > 0) { P.vx += h.nx * into; P.vz += h.nz * into; } if (into > 2.9 && P.bumpT < 0) { P.bumpT = .55; Sound.play('bump', clamp(into / 5)); fx.word('BONK!', P.x, 1.7, P.z, { s: .6, c: '#ffd0a0' }); fx.puff(P.x - h.nx * .3, .5, P.z - h.nz * .3, 6); shake = .18; tower.shove(-h.nx * into * .75, -h.nz * into * .75); P.vx += h.nx * 2.2; P.vz += h.nz * 2.2; noise(5 + into * .8 + load * 2.5, P.x, P.z); P.panic = Math.max(P.panic, .6); } }
@@ -203,7 +203,7 @@ function updatePlayer(dt) {
 function basePoint() { const b = coon.body, s = Math.sin(P.a), c = Math.cos(P.a), back = -.41; basePt.ox = s * back; basePt.oz = c * back; basePt.set(P.x + s * back, b.position.y + coon.root.position.y + .75 * b.scale.y, P.z + c * back); }
 
 function updateLoot(dt) {
-  let best = null, bd = 1.5; for (const l of S.loot) { l.tw -= dt; if (l.tw < 0) { l.tw = l.def.legendary ? .22 : rnd(1.1, 2.2); fx.add({ x: l.x + rnd(-.4, .4), y: l.y + l.def.h * rnd(.6, 1.2), z: l.z + rnd(-.1, .4), s: l.def.legendary ? .4 : .3, d: .7, c: l.def.legendary ? 0xffe27a : 0xfff6cf, k: 1, vy: .2 }); } const dx = l.x - P.x, dz = l.z - P.z, d = Math.hypot(dx, dz) - (dx * Math.sin(P.a) + dz * Math.cos(P.a)) * .15; if (d < bd) { bd = d; best = l; } l.mesh.position.y = l.y; }
+  let best = null, bd = 1.5 + st.reach; for (const l of S.loot) { l.tw -= dt; if (l.tw < 0) { l.tw = l.def.legendary ? .22 : rnd(1.1, 2.2); fx.add({ x: l.x + rnd(-.4, .4), y: l.y + l.def.h * rnd(.6, 1.2), z: l.z + rnd(-.1, .4), s: l.def.legendary ? .4 : .3, d: .7, c: l.def.legendary ? 0xffe27a : 0xfff6cf, k: 1, vy: .2 }); } const dx = l.x - P.x, dz = l.z - P.z, d = Math.hypot(dx, dz) - (dx * Math.sin(P.a) + dz * Math.cos(P.a)) * .15; if (d < bd) { bd = d; best = l; } l.mesh.position.y = l.y; }
   if (best !== S.near) { for (const l of [S.near, best]) if (l) l.mesh.userData.outline.material.uniforms.c.value.copy(l === best ? gold : ink), l.mesh.userData.outline.material.uniforms.w.value = l === best ? .045 : .02; S.near = best; } if (best) best.mesh.position.y = best.y + Math.abs(Math.sin(time * 5)) * .06;
   if (S.near && input.grabQ > 0) { input.grabQ = 0; const l = S.near; l.mesh.userData.outline.material.uniforms.w.value = .02; S.near = null; grab(l); }
 }
@@ -217,7 +217,12 @@ function gadget(id) {
 }
 function smokePuff(n) { for (let i = 0; i < n; i++) { const a = rnd(6.28), v = rnd(.3, 3.4); fx.add({ x: P.x, y: rnd(.2, 1.4), z: P.z, vx: Math.cos(a) * v, vy: rnd(.1, .8), vz: Math.sin(a) * v, s: rnd(.7, 1.3), d: rnd(1, 2.2), c: [0xd9d0f5, 0xb9b0e0, 0xf0eaff][i % 3], a: .5, grow: .5, drag: 2.4 }); } }
 function escape() { S.mode = 'win'; S.endT = 0; S.value = value(); S.got = tower.items.map(i => i.type); Sound.play('win', 1); fx.confetti(P.x, 1.5, P.z); Platform.gameplayStop(); Platform.happy(); S.plain = plain(); save.stars = Math.min(K.maxStars, S.stars + 1); for (const t of S.got) save.seen[t] = (save.seen[t] || 0) + 1; finish(S.value); ui.end('win'); }
-function caught() { S.mode = 'caught'; S.endT = 0; S.value = 0; S.lost = value(); S.got = tower.items.map(i => i.type); O.caught = true; O.spd = 0; O.path = []; O.a = Math.atan2(P.x - O.x, P.z - O.z); fx.word('GOTCHA!', O.x, 3.1, O.z, { c: '#ff9f7a', s: 1.2, d: 1.6 }); Sound.play('hey', 1); setTimeout(() => Sound.play('lose', 1), 350); if (tower.items.length) drop(0); save.stars = 0; Platform.gameplayStop(); finish(0); ui.end('caught'); }
+function caught() {
+  if (st.slip && !S.slipped) { // slippery fur: one free escape per night
+    S.slipped = true; const n = tower.items.length, keep = st.slip === 1 ? 0 : st.slip === 2 ? Math.floor(n / 2) : n - 1; if (n && keep < n) drop(Math.max(0, keep));
+    const d = Math.max(.1, dist(O)); P.vx = (P.x - O.x) / d * 8; P.vz = (P.z - O.z) / d * 8; O.state = 'cough'; O.t = 1.9; O.path = []; O.spd = 0; O.spot = 0; S.hid = Math.max(S.hid, 1.6); shake = .3;
+    Sound.play('whoosh', 1); Sound.play('squeak', 1); Sound.play('huh', 1); fx.word('SLIPPED AWAY!', P.x, 2.8, P.z, { c: '#8df0c4', s: .9, d: 1.4 }); fx.sparkle(P.x, 1, P.z, 18, 0x9ff5d5); return;
+  } S.mode = 'caught'; S.endT = 0; S.value = 0; S.lost = value(); S.got = tower.items.map(i => i.type); O.caught = true; O.spd = 0; O.path = []; O.a = Math.atan2(P.x - O.x, P.z - O.z); fx.word('GOTCHA!', O.x, 3.1, O.z, { c: '#ff9f7a', s: 1.2, d: 1.6 }); Sound.play('hey', 1); setTimeout(() => Sound.play('lose', 1), 350); if (tower.items.length) drop(0); save.stars = 0; Platform.gameplayStop(); finish(0); ui.end('caught'); }
 function finish(v) { save.rounds++; save.coins += v; S.record = v > save.best && v > 0 && save.rounds > 1; save.best = Math.max(save.best, v); S.goals = checkGoals({ win: S.mode === 'win', n: S.got.length, value: v, dogWoke: S.dogWoke, ownWoke: S.ownWoke, ran: S.ran, t: S.t, wanted: S.got.includes(S.want), legend: S.got.some(t => LOOT[t].legendary), stars: save.stars }, save); store(); }
 
 /* ---------- every frame ---------- */
@@ -228,7 +233,7 @@ function step(dt) {
     updatePlayer(dt); updateLoot(dt); S.quietT += dt; S.hid = Math.max(0, S.hid - dt); if (S.hid > .6 && Math.random() < dt * 14) smokePuff(1);
     if (S.night === 'storm') { S.thunder = Math.max(0, S.thunder - dt); S.nextThunder -= dt; if (S.nextThunder < 0) { S.nextThunder = rnd(8, 13); S.thunder = 2.6; flash = 1; setTimeout(() => Sound.play('thunder', 1), 120); } } if (S.quietT > .5) S.noise = Math.max(S.dawn ? 60 : 0, S.noise - dt * (S.quietT > 2 ? 3.8 : 2.3));
     if (Math.hypot(P.x - STASH.x, P.z - STASH.z) < STASH.r && tower.items.length && tower.items.every(i => i.fly >= 1)) escape();
-    const left = K.sunrise - S.t; if (left < K.warnAt && !S.warned) { S.warned = true; ui.say('Sunrise is coming. Get out!', 3); Sound.play('rooster', .35); } if (left < 0 && !S.dawn) { S.dawn = true; Sound.play('rooster', 1); ui.say('The house is waking up. RUN!', 3); S.last.x = P.x; S.last.z = P.z; S.noise = 100; if (D.state === 'sleep') wakeDog(); if (O.state === 'sleep') wakeOwner(); }
+    const left = st.sunrise - S.t; if (left < K.warnAt && !S.warned) { S.warned = true; ui.say('Sunrise is coming. Get out!', 3); Sound.play('rooster', .35); } if (left < 0 && !S.dawn) { S.dawn = true; Sound.play('rooster', 1); ui.say('The house is waking up. RUN!', 3); S.last.x = P.x; S.last.z = P.z; S.noise = 100; if (D.state === 'sleep') wakeDog(); if (O.state === 'sleep') wakeOwner(); }
   } else if (S.mode !== 'menu') {
     S.endT += dt; if (S.mode === 'win') { P.vx = P.vz = 0; P.x = damp(P.x, STASH.x, 5, dt); P.z = damp(P.z, STASH.z, 5, dt); P.a = angDamp(P.a, 0, 6, dt); coon.root.position.x = P.x; coon.root.position.z = P.z; coon.root.rotation.y = P.a; coon.update(dt, { speed: 0, run: 0, load: 0, stress: 0, panic: 0, mode: 'dance' }); basePoint(); tower.update(dt, basePt, 0, Math.sin(coon.t * 9.4) * .05); if (Math.random() < dt * 5) fx.sparkle(P.x + rnd(-1, 1), 1.5, P.z, 3); }
     else { const k = clamp(S.endT * 4), hx = O.x + Math.sin(O.a) * .75, hz = O.z + Math.cos(O.a) * .75; coon.root.position.set(lerp(P.x, hx, k), .62 * k, lerp(P.z, hz, k)); coon.root.rotation.y = P.a = angDamp(P.a, 0, 9, dt); coon.update(dt, { speed: 0, run: 0, load: 0, stress: 1, panic: 1, mode: 'caught' }); coon.root.position.y = .62 * k; O.a = angDamp(O.a, Math.sin(O.a) >= 0 ? .9 : -.9, 3, dt); }
@@ -261,14 +266,14 @@ function view(dt) {
   camPos.x = damp(camPos.x, fx0 + P.vx * .32, 4.5, dt); camPos.z = damp(camPos.z, fz0 + P.vz * .32, 4.5, dt); shake = Math.max(0, shake - dt * .9); const sx = Math.sin(time * 71) * shake * .5, sy = Math.cos(time * 83) * shake * .5;
   const narrow = clamp(1.6 / cam.aspect, 1, 1.5), H = 12.7 * zoom * narrow, B = 10.7 * zoom * narrow, up = end ? .75 : .35 + tower.height * .18; cam.position.set(camPos.x + sx, H + up + sy, camPos.z + B); camAt.set(camPos.x + sx * .5, up, camPos.z - .35); cam.lookAt(camAt);
   U.player.value.set(P.x, 0, P.z); U.time.value = time; const sn = .4; moon.target.position.set(Math.round(camPos.x / sn) * sn, 0, Math.round(camPos.z / sn) * sn - 1); moon.position.copy(moon.target.position).add(v3.set(-9, 19, 5));
-  const dawn = clamp((S.t - K.sunrise + 25) / 25); hemi.color.setRGB(lerp(.27, .85, dawn), lerp(.33, .5, dawn), lerp(.91, .7, dawn)); moon.color.setRGB(lerp(.48, 1, dawn), lerp(.56, .6, dawn), lerp(1, .5, dawn)); flash = Math.max(0, flash - dt * 1.6); const fl = flash * (.6 + .4 * Math.sin(flash * 40)); hemi.intensity = (S.night === 'dark' ? .85 : S.night === 'storm' ? 1.5 : 1.75) + fl * 3.2; moon.intensity = S.night === 'dark' ? 1.1 : 1.55; rain.material.uniforms.c.value.set(camPos.x, camPos.z);
+  const dawn = clamp((S.t - st.sunrise + 25) / 25); hemi.color.setRGB(lerp(.27, .85, dawn), lerp(.33, .5, dawn), lerp(.91, .7, dawn)); moon.color.setRGB(lerp(.48, 1, dawn), lerp(.56, .6, dawn), lerp(1, .5, dawn)); flash = Math.max(0, flash - dt * 1.6); const fl = flash * (.6 + .4 * Math.sin(flash * 40)); hemi.intensity = (S.night === 'dark' ? .85 : S.night === 'storm' ? 1.5 : 1.75) + fl * 3.2; moon.intensity = S.night === 'dark' ? 1.1 : 1.55; rain.material.uniforms.c.value.set(camPos.x, camPos.z);
   const hot = O.state === 'chase' || O.state === 'shock'; const ta = O.a + O.look; lights.update(P.x, P.z, { x: O.x + Math.sin(ta + .6) * .3, z: O.z + Math.cos(ta + .6) * .3, a: ta, len: S.c.view, half: K.owner.half, k: O.torch * (O.state === 'shock' ? 1.3 : 1), hot }, tower.items.length ? .75 + Math.sin(time * 4) * .25 : .45);
   stashRing.scale.setScalar(1 + Math.sin(time * 3) * .05); stashRing.material.opacity = tower.items.length ? .9 : .45;
   // arrow + first-round hints
   let tgt = null; if (S.mode === 'play') { if (S.tut >= 0 && S.tut < 3) { const p = S.loot.find(l => l.type === 'pizza'); if (p) tgt = [p.x, p.y + .75, p.z]; if (S.near && S.tut < 2) S.tut = 2; } else if (tower.items.length && Math.hypot(P.x - STASH.x, P.z - STASH.z) < 9) tgt = [STASH.x, 1.1, STASH.z]; }
   arrow.visible = !!tgt; if (tgt) { arrow.position.set(tgt[0], tgt[1] + Math.abs(Math.sin(time * 4)) * .28, tgt[2]); arrow.rotation.y = time * 2; }
   hud.noise = damp(hud.noise, S.noise, 12, dt); Sound.mood(clamp(hud.noise / 100), O.state === 'chase' ? 1 : 0, S.mode === 'play');
-  ui.frame({ S, noise: hud.noise, near: S.near && S.mode === 'play' ? { l: S.near, p: project(S.near.x, S.near.y + S.near.def.h + .35, S.near.z) } : null, home: S.mode === 'play' && tower.items.length ? project(STASH.x, .5, STASH.z) : null, dog: D.state, owner: O.state, touch: input.touch, left: clamp(1 - S.t / K.sunrise), stress: tower.stress, load: tower.load, thunder: S.thunder > 0, hid: S.hid });
+  ui.frame({ S, noise: hud.noise, near: S.near && S.mode === 'play' ? { l: S.near, p: project(S.near.x, S.near.y + S.near.def.h + .35, S.near.z) } : null, home: S.mode === 'play' && tower.items.length ? project(STASH.x, .5, STASH.z) : null, dog: D.state, owner: O.state, touch: input.touch, left: clamp(1 - S.t / st.sunrise), stress: tower.stress, load: tower.load, thunder: S.thunder > 0, hid: S.hid });
   renderer.render(scene, cam);
 }
 let last = performance.now(), hold = false, paused = false;
@@ -283,7 +288,7 @@ Platform.onMute(v => Sound.mute(v || save.mute)); Sound.mute(save.mute);
 ui.on = {
   again: async () => { await Platform.breakAd(); ui.hideResults(); newRound(); }, play: () => { newRound(); Sound.play('win', .25); },
   menu: () => { if (paused) { pause(false); if (tower.items.length || O.state !== 'sleep') { save.stars = 0; store(); } } ui.hideResults(); menu(); }, pause: v => pause(v), gadget: id => gadget(id),
-  gad: id => { const g = GADGETS[id]; if (save.gad[id] >= g.max || save.coins < g.cost) { Sound.play('no', 1); return false; } save.coins -= g.cost; save.gad[id]++; store(); Sound.play('buy', 1); return true; },
+  gad: id => { const g = GADGETS[id]; if (save.gad[id] >= gadgetMax(id, save.up) || save.coins < g.cost) { Sound.play('no', 1); return false; } save.coins -= g.cost; save.gad[id]++; store(); Sound.play('buy', 1); return true; },
   hat: id => { if (id && !save.hats[id]) { if (save.coins < HATS[id].cost) { Sound.play('no', 1); return false; } save.coins -= HATS[id].cost; save.hats[id] = 1; Sound.play('buy', 1); } else Sound.play('tap', 1); save.hat = save.hat === id ? '' : id; wear(save.hat); store(); party = 1.6; return true; }, grab: () => { input.grabQ = .18; Sound.unlock(); },
   mute: () => { save.mute = !save.mute; Sound.mute(save.mute); store(); return save.mute; }, buy: (id, cost) => { if (save.coins < cost) { Sound.play('no', 1); return false; } save.coins -= cost; save.up[id]++; store(); Sound.play('buy', 1); return true; }, sound: (n, v, p) => Sound.play(n, v, p),
 };

@@ -16,6 +16,7 @@ export const GOALS = [
   { id: 'esc15', text: 'Escape 15 times', n: 15, coins: 250, add: r => r.win },
   { id: 'pile7', text: 'Escape with 7 things at once', n: 1, coins: 350, add: r => r.win && r.n >= 7 },
   { id: 'star5', text: 'Reach 5 danger stars', n: 1, coins: 500, add: r => r.stars >= 5 },
+  { id: 'star7', text: 'Reach 7 danger stars', n: 1, coins: 800, add: r => r.stars >= 7 },
   { id: 'val1500', text: 'Get 1500 coins in one night', n: 1, coins: 500, add: r => r.win && r.value >= 1500 },
   { id: 'legq', text: 'Steal a legendary while the owner sleeps', n: 1, coins: 600, add: r => r.win && r.legend && !r.ownWoke },
   { id: 'all', text: 'Fill your whole collection', n: 19, coins: 1500, set: s => Object.keys(s.seen).length },

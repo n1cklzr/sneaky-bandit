@@ -6,13 +6,13 @@ import { clamp } from './geo.js';
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export const T = { k: 330, up: .06, z: .4, s: .2, soft: .5, m: .5 }; // stiffness, softer higher up, damping, how much lean passes upward, effect of overload
 export class Tower {
-  constructor() { this.items = []; this.cap = 10; this.reset(); }
+  constructor() { this.items = []; this.cap = 10; this.grip = 1; this.reset(); }
   reset() { this.items.length = 0; this.bx = this.bz = null; this.vx = this.vz = 0; this.stress = 0; this.lean = { x: 0, z: 0 }; }
   get weight() { let w = 0; for (const i of this.items) w += i.def.w; return w; }
   get load() { return this.weight / this.cap; } // 1 = as much as the backpack was made for
   get height() { let h = 0; for (const i of this.items) h += i.def.h; return h; }
   push(it) { const n = this.items.length, top = n ? this.items[n - 1] : null; Object.assign(it, { x: top ? top.x : this.bx, z: top ? top.z : this.bz, vx: this.vx, vz: this.vz, y: 0, yaw: (Math.random() - .5) * .5, fly: 0 }); this.items.push(it); }
-  limit(i) { return i === 0 ? .7 : .6; }
+  limit(i) { return (i === 0 ? .7 : .6) * this.grip; }
   shove(dx, dz, k = 1) { this.items.forEach((it, i) => { it.vx += dx * (1 + i * .35) * k; it.vz += dz * (1 + i * .35) * k; }); }
 
   // base = top of the backpack in the world. Returns the index where the pile breaks, or -1.
