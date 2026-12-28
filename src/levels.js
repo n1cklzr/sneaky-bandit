@@ -15,7 +15,7 @@ const NIGHTS = [
   N('Pizza night', [15, 120], ['dog']), N('Most wanted', [120, 400], ['want']), N('Loud thunder', [180, 450], ['n', 4], { w: 'storm' }), N('Power cut', [220, 500], ['time', 70], { w: 'dark' }), N('Steal the lid', [0, 450], ['owner'], { piece: 1 }),
   N('Midnight snacks', [250, 700], ['n', 5]), N('The night cleaner', [330, 800], ['nodrop'], { vac: 1 }), N('Say cheese', [400, 850], ['unseen'], { cams: 2 }), N('Too much coffee', [350, 800], ['want'], { men: 'p', dogs: 0, vac: 1 }), N('Steal the handles', [0, 900], ['time', 110], { piece: 1, men: 'p', cams: 3, dogs: 0 }),
   N('Beauty sleep', [600, 1500], ['owner'], { vac: 1 }), N('Double fluff', [700, 1600], ['dog'], { dogs: 2 }), N('Red hot lasers', [800, 1800], ['walk'], { lasers: 2 }), N('Stormy glamour', [900, 2000], ['n', 7], { w: 'storm', dogs: 2, cams: 2 }), N('Steal the top', [0, 1700], ['unseen'], { piece: 1, cams: 2, lasers: 3, dogs: 1 }),
-  N('After closing time', [900, 2400], ['want'], { men: 'p', dogs: 0, cams: 2 }), N('Laser dance', [1100, 2600], ['nodrop'], { men: 'p', dogs: 0, lasers: 4 }), N('Lights out', [1200, 2800], ['time', 100], { w: 'dark', men: 'pp', dogs: 0 }), N('Double trouble', [1500, 3200], ['legend'], { men: 'pp', dogs: 0, cams: 3, vac: 1 }), N('Steal the bottom', [0, 3200], ['n', 6], { piece: 1, men: 'p', dogs: 0, cams: 3, lasers: 4 }),
+  N('After closing time', [900, 2400], ['want'], { men: 'p', dogs: 0, cams: 2 }), N('Laser dance', [1100, 2600], ['nodrop'], { men: 'p', dogs: 0, lasers: 4 }), N('Lights out', [1200, 2800], ['time', 100], { w: 'dark', men: 'pp', dogs: 0 }), N('Double trouble', [1500, 3200], ['legend'], { men: 'pp', dogs: 0, cams: 3, vac: 1 }), N('Steal the bottom', [0, 3200], ['n', 6], { piece: 1, men: 'p', dogs: 0, cams: 2, lasers: 2, easy: .3 }),
   N('Uninvited guest', [2000, 4500], ['unseen'], { men: 'sp', dogs: 0 }), N('Royal thunder', [2400, 5500], ['n', 8], { w: 'storm', men: 'sp', dogs: 1, cams: 2 }), N('Candles out', [2800, 6000], ['walk'], { w: 'dark', men: 'sp', dogs: 2 }), N('Fit for a king', [3200, 7000], ['legend'], { men: 'sp', dogs: 1, cams: 3, lasers: 2 }), N('The last piece', [0, 6500], ['n', 5], { piece: 1, men: 'sp', dogs: 1, cams: 4, lasers: 4, vac: 1 }),
 ];
 export const COUNT = NIGHTS.length;
@@ -59,7 +59,7 @@ export const lockText = (s, p) => !pieces(s)[p - 1] ? `Steal the ${PLACES[p - 1]
 
 // the numbers that make a night harder. h = 0 (first night) .. 1 (last night), streak = wins in a row
 export function tune(l, st, streak, K) {
-  const h = l.h, k = streak / K.maxStars;
+  const h = Math.max(0, l.h - (l.easy || 0)), k = streak / K.maxStars;
   return { dogAt: 36 - 13 * h - 4 * k + st.dogAt, ownerAt: 72 - 18 * h - 5 * k, chase: K.owner.chase + .75 * h + .25 * k, dogChase: K.dog.chase + .45 * h, view: K.owner.view + 1.3 * h + .5 * k, walk: .5 * h + .2 * k, spot: (1 + .7 * h + .3 * k) * st.unseen, ears: 1 + 1.7 * h + .2 * k, sunrise: st.sunrise + 12 * Math.min(l.p, 3) - 18 * h };
 }
 

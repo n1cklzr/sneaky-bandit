@@ -4,7 +4,7 @@ export class Input {
   constructor(el, toGround) {
     this.keys = new Set(); this.x = this.z = 0; this.run = false; this.grabQ = 0; this.touch = matchMedia('(pointer:coarse) and (hover:none)').matches; this.ptr = null; this.onFirst = null; this.toGround = toGround; this.used = false;
     const first = () => { this.onFirst && this.onFirst(); };
-    addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey) return; first(); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.keys.add(e.code); if (/^(Space|Enter)$/.test(e.code)) this.grabQ = .18; if (this.touch) this.setTouch(false); });
+    addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey) return; first(); if (e.target.tagName === 'INPUT') return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.keys.add(e.code); if (/^(Space|Enter)$/.test(e.code)) this.grabQ = .18; if (this.touch) this.setTouch(false); });
     addEventListener('keyup', e => { this.keys.delete(e.code); if (e.key === 'Shift') { this.keys.delete('ShiftLeft'); this.keys.delete('ShiftRight'); } });
     addEventListener('blur', () => { this.keys.clear(); this.ptr = null; this.drawStick(); });
     el.addEventListener('pointerdown', e => { first(); if (e.button === 2) { this.grabQ = .18; return; } if (this.ptr) return; const t = e.pointerType === 'touch' || e.pointerType === 'pen'; this.setTouch(t); this.ptr = { id: e.pointerId, t, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, at: performance.now(), moved: 0 }; this.drawStick(); });

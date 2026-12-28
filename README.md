@@ -18,8 +18,11 @@ The game: 5 places with 5 nights each, 3 stars per night. Stars open new places 
 | `src/tower.js` | the wobbly pile |
 | `src/main.js` | the rules of a night, skills, the den |
 | `src/goals.js` | goals and their rewards |
-| `src/light.js` | lamps, moonlight, torches and camera light |
-| `src/ui.js`, `src/icons.js`, `src/index.html` | meters, menus, map, skill tree, results |
+| `src/geo.js` | builds the models and the cartoon look (runs on the graphics chip) |
+| `src/light.js`, `src/shadow.js` | lamps, moonlight, torches, camera light; shadows |
+| `src/ambient.js`, `src/fx.js` | halos, dust, fireflies, moonbeams; puffs, sparkles, comic words |
+| `src/gfx.js` | graphics quality: Low, Medium, High and Auto |
+| `src/ui.js`, `src/icons.js`, `src/index.html` | meters, menus, map, skill tree, settings, results |
 | `src/audio.js` | all sound and music |
 | `src/platform.js` | the only place for saving, ads and the CrazyGames SDK |
 | `src/*.webp` | small pictures of loot, hats, den items and places (rendered from the game itself) |

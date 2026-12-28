@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { U, clamp, lerp, damp, angDamp, rnd, pick, shuffle, Geo } from './geo.js';
-import { useMap, furnitureMesh, MAP, FOOT, ROOMS, slots, creaks, collide, sees, findPath, STASH, START } from './level.js';
+import { U, detail, clamp, lerp, damp, angDamp, rnd, pick, shuffle, Geo } from './geo.js';
+import { useMap, furnitureMesh, MAP, FOOT, ROOMS, roomAt, slots, creaks, collide, sees, findPath, STASH, START } from './level.js';
 import { Lights } from './light.js';
+import { Shadows } from './shadow.js';
+import { Gfx } from './gfx.js';
 import { LOOT, lootMesh, canPart } from './loot.js';
 import { Tower } from './tower.js';
 import { Raccoon } from './folk.js';
@@ -20,41 +22,51 @@ import { checkGoals } from './goals.js';
 const canvas = document.getElementById('game'), saved = Platform.load() || {};
 const save = Object.assign({ coins: 0, up: {}, rounds: 0, best: 0, mute: false, stars: 0, gad: { smoke: 1, treat: 1 }, seen: {}, hats: {}, hat: '', goals: {}, goalsDone: {}, tips: {}, lv: {}, sk: {}, den: {}, story: {}, day: '', at: 0 }, saved); save.up = { ...NOUP, ...save.up };
 if (!saved.lv && saved.best > 0) save.lv[0] = 1; // players from before there were levels keep everything and start at night 2
+const set = save.set = { q: 'auto', music: .8, sfx: .8, shake: 1, eco: 0, left: 0, fps: 0, ...save.set }; // the settings menu
+if (set.auto !== undefined && Date.now() - (set.autoAt || 0) > 3 * 864e5) delete set.auto; // give the nicer picture another chance now and then
 const store = () => Platform.save(save);
 
 /* ---------- picture ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setClearColor(0x1d3f58);
+let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: matchMedia('(pointer:coarse)').matches || (set.q === 'auto' ? set.auto : set.q) !== 0, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('load').innerHTML = '<p class="sorry">Oh no! This browser cannot draw 3D pictures.<br>Update your browser or turn on "hardware acceleration" in its settings.</p>'; throw e; }
+renderer.setClearColor(0x1d3f58);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 16 / 9, 1, 90);
-scene.fog = new THREE.Fog(0x1a3050, 24, 48);
-const hemi = new THREE.HemisphereLight(0x8d9cf5, 0x54407c, 1.75), moon = new THREE.DirectionalLight(0xb9c6ff, 1.55);
-moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024); moon.shadow.bias = -.0012; moon.shadow.normalBias = .03; Object.assign(moon.shadow.camera, { left: -13, right: 13, top: 11, bottom: -11, near: 1, far: 50 }); scene.add(hemi, moon, moon.target);
+// colours of the night: sky light from above, bounce light from the ground, moonlight
+function air(r, g, b, k, mr, mg, mb, mk) { U.sky.value.setRGB(r, g, b).multiplyScalar(k / Math.PI); U.earth.value.set(0x54407c).multiplyScalar(k / Math.PI); U.moon.value.setRGB(mr, mg, mb).multiplyScalar(mk / Math.PI); }
+const shadows = new Shadows(renderer, scene); canvas.addEventListener('webglcontextrestored', () => { shadows.dirty = true; }); // the graphics chip took a break (happens on phones): draw the house shadow again
 const lights = new Lights(renderer, scene), fx = new Fx(scene), ui = new UI(save), tower = new Tower(), coon = new Raccoon(); scene.add(coon.root);
-let hatNow = null; function wear(id) { if (hatNow) coon.head.remove(hatNow); hatNow = id && HATS[id] ? hatMesh(id) : null; if (hatNow) { hatNow.position.set(0, .645, -.02); hatNow.rotation.x = -.14; coon.head.add(hatNow); } }
+let hatNow = null; function wear(id) { if (hatNow) { coon.head.remove(hatNow); hatNow.geometry.dispose(); } hatNow = id && HATS[id] ? hatMesh(id) : null; if (hatNow) { hatNow.position.set(0, .645, -.02); hatNow.rotation.x = -.14; coon.head.add(hatNow); } }
 wear(save.hat);
 const gold = new THREE.Color(0xffe25c), ink = new THREE.Color(0x171228);
 if (save.sk.master) coon.goldTail();
 
 // getaway ring + arrow that points at things
 const stashRing = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.35, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: .8, depthWrite: false })); stashRing.position.set(STASH.x, .04, STASH.z); scene.add(stashRing); lights.setStash(STASH.x, STASH.z);
-const arrowMesh = c => { const g = new Geo(2); g.add(new THREE.ConeGeometry(.26, .36, 20), c, { p: [0, .18, 0], r: [Math.PI, 0, 0], glow: 1 }).cyl(.1, .1, .32, c, 0, .34, 0, { glow: 1 }); const m = g.mesh(1); m.castShadow = false; m.visible = false; scene.add(m); return m; }, arrow = arrowMesh(0xffe25c);
-const nose = (() => { const g = new Geo(2); g.add(new THREE.ConeGeometry(.16, .42, 16), 0xffb02f, { p: [0, .08, 1.15], r: [Math.PI / 2, 0, 0], glow: 1 }); const m = g.mesh(1); m.castShadow = false; m.visible = false; scene.add(m); return m; })();
+const arrowMesh = c => { const g = new Geo(2); g.add(new THREE.ConeGeometry(.26, .36, 20), c, { p: [0, .18, 0], r: [Math.PI, 0, 0], glow: 1 }).cyl(.1, .1, .32, c, 0, .34, 0, { glow: 1 }); const m = g.mesh(1); m.layers.disable(1); m.visible = false; scene.add(m); return m; }, arrow = arrowMesh(0xffe25c);
+const nose = (() => { const g = new Geo(2); g.add(new THREE.ConeGeometry(.16, .42, 16), 0xffb02f, { p: [0, .08, 1.15], r: [Math.PI / 2, 0, 0], glow: 1 }); const m = g.mesh(1); m.layers.disable(1); m.visible = false; scene.add(m); return m; })();
 const box = boxMesh(), safe = safeMesh(), plinth = plinthMesh(); for (const m of [box, safe, plinth]) { m.visible = false; scene.add(m); }
 
 // rain falls everywhere except inside the house (the roof is only invisible!)
 const rain = (() => { const n = 420, a = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = rnd(-13, 13), y = rnd(12), z = rnd(-12, 12); a.set([x, y, z, x, y, z], i * 6); e[i * 2 + 1] = 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1)); const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: U.time, c: { value: new THREE.Vector2() }, f: { value: new THREE.Vector4() } }, vertexShader: 'attribute float e; uniform float t; uniform vec2 c; uniform vec4 f; varying float a; void main(){ vec3 p=position; p.xz=mod(p.xz-c+13.,26.)-13.+c; p.y=mod(p.y-t*17.,12.); vec2 q=p.xz; a=(q.x>f.x&&q.x<f.y&&q.y>f.z&&q.y<f.w)?0.:(1.-e)*.55+.1; p.y+=e*.75; p.x-=e*.1; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }', fragmentShader: 'varying float a; void main(){ if(a<.01) discard; gl_FragColor=vec4(.68,.8,1.,a); }' })); m.frustumCulled = false; m.visible = false; m.renderOrder = 6; scene.add(m); return m; })();
 let flash = 0;
 
-let q = { dpr: Math.min(devicePixelRatio || 1, 2), slow: 0, n: 0, level: 0 };
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(q.dpr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); document.documentElement.style.fontSize = clamp(Math.min(w / 50, h / 28), 11, 34) + 'px'; }
-addEventListener('resize', resize); resize();
-// if a device can't keep up, quietly make the picture a bit simpler
-function watchSpeed(dt) { if (document.hidden || dt > .3) return; q.n++; q.slow = lerp(q.slow, dt, .03); if (q.n > 90 && q.slow > 1 / 44 && q.level < 4) { q.level++; q.n = 0; if (q.level === 1) q.dpr = Math.min(q.dpr, 1.35); if (q.level === 2) q.dpr = 1; if (q.level === 3) { renderer.shadowMap.enabled = false; moon.castShadow = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } if (q.level === 4) q.dpr = .75; resize(); } }
+const gfx = new Gfx(renderer, g => { shadows.size(); resize(); if (g.mode === 'auto' && g.level < g.guess) { set.auto = g.level; set.autoAt = Date.now(); store(); } if (MAP?.amb.userData.beams) MAP.amb.userData.beams.visible = g.level > 0; });
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(gfx.dpr); renderer.setSize(w, h, false); U.pixels.value = renderer.domElement.height; cam.aspect = w / h; cam.updateProjectionMatrix(); document.documentElement.style.fontSize = clamp(Math.min(w / 50, h / 28), 11, 34) + 'px'; }
+addEventListener('resize', resize); gfx.set(set.q, set.auto);
+function settings(k, v) { // one switch in the settings menu was changed
+  if (k) { set[k] = v; store(); } if (k === 'q') { delete set.auto; gfx.set(v); } Sound.volume(set.music, set.sfx); document.body.classList.toggle('left', !!set.left); document.body.classList.toggle('fps', !!set.fps);
+}
+settings();
+function draw(x, z) { // the only place where the picture is made
+  scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; let L = null;
+  if (!gfx.level) { L = coon.root.visible && !box.visible ? [{ x: P.x, y: 0, z: P.z, r: .85 }] : []; for (const b of babies) L.push({ x: b.position.x, y: 0, z: b.position.z, r: .4 }); for (const m of [...foes.men, ...foes.dogs, foes.vac]) if (m) L.push({ x: m.x, y: 0, z: m.z, r: .8 }); for (const m of [box, safe, plinth]) if (m.visible) L.push({ x: m.position.x, y: 0, z: m.position.z, r: .95 }); for (const l of [...S.loot, ...S.fall]) if (l.mesh.visible) L.push({ x: l.x, y: S.fall.includes(l) ? 0 : l.y, z: l.z, r: l.def.wide ? .75 : .5 }); }
+  shadows.update(x, z, L); renderer.render(scene, cam); scene.matrixWorldAutoUpdate = true;
+}
 
 const rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const input = new Input(canvas, (x, y) => { v2.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); rc.setFromCamera(v2, cam); return rc.ray.intersectPlane(ground, v3) || { x: 0, z: 0 }; });
 
 /* ---------- one round ---------- */
+const STEP = { planks: 1, tiles: 1.5, marble: 1.7, stars: 1.6, carpet: .6, grass: .75 }; // every floor sounds different
 const P = { x: 0, z: 0, vx: 0, vz: 0, a: 0, spd: 0, run: 0, panic: 0, bumpT: 0, creak: -1, squash: 0 };
 let S = null, st = stats(save), shake = 0, time = 0, camPos = new THREE.Vector3(), camAt = new THREE.Vector3(), zoom = 1;
 const hud = { noise: 0 };
@@ -62,7 +74,7 @@ const hud = { noise: 0 };
 const G = { scene, fx, ui, P, get S() { return S; }, get st() { return st; }, get time() { return time; }, noise: (...a) => noise(...a), caught: O => caught(O), shake: v => { shake = Math.max(shake, v); }, puffAway: () => vanish(), slurp: D => slurp(D), shove: (x, z) => { tower.shove(x * 2.6, z * 2.6); P.vx += x * 3; P.vz += z * 3; } }, foes = new Foes(G);
 
 function place(id) { // travel to a place: build it, light it
-  const m = useMap(id, scene); lights.use(m); rain.material.uniforms.f.value.set(FOOT[0] - .3, FOOT[1] + .3, FOOT[2] - .3, FOOT[3] + .3); stashRing.visible = id !== 'den'; Sound.key(m.def.mood); if (id === 'den') dress();
+  const m = useMap(id, scene); lights.use(m); shadows.setMoon(-9, 19, id === 'den' ? 9 : 5); gfx.pause(); if (m.amb.userData.beams) m.amb.userData.beams.visible = gfx.level > 0; rain.material.uniforms.f.value.set(FOOT[0] - .3, FOOT[1] + .3, FOOT[2] - .3, FOOT[3] + .3); stashRing.visible = id !== 'den'; Sound.key(m.def.mood); if (id === 'den') dress();
 }
 function begin(id) { // start a night (a number, 'daily' or 'endless')
   const l = id === 'daily' ? daily(save) : id === 'endless' ? endless(save) : level(id); if (typeof id === 'number') save.at = id;
@@ -70,10 +82,10 @@ function begin(id) { // start a night (a number, 'daily' or 'endless')
 }
 const val = t => Math.round(LOOT[t].value * S.l.pay / 5) * 5;
 
-function clearLoot() { if (S) for (const l of [...S.loot, ...tower.items, ...S.fall, ...(S.show || [])]) scene.remove(l.mesh); }
+function clearLoot() { if (S) for (const l of [...S.loot, ...tower.items, ...S.fall, ...(S.show || [])]) { scene.remove(l.mesh); l.mesh.userData.outline.material.dispose(); } }
 function newRound(l) {
   clearLoot(); tower.reset(); st = stats(save); tower.cap = st.cap; tower.grip = st.grip; const first = save.rounds === 0 && l.id === 0, D = MAP.def;
-  S = { mode: 'play', l, t: 0, noise: 0, quietT: 0, loot: [], fall: [], first, near: null, tut: first ? 0 : -1, warned: false, dawn: false, dogWoke: false, last: { x: 0, z: 0 }, endT: 0, ownWoke: false, ran: false, chased: false, spotted: false, dropped: false, hid: 0, box: 0, slow: 0, dash: 0, cd: {}, vanish: !!st.sk.vanish, saved: !st.sk.balance, fuse: st.sk.fuse ? 45 : 0, thunder: 0, nextThunder: rnd(5, 8), stars: save.stars, music: 0, night: l.w || 'calm', prog: [0, 0, 0] };
+  S = { mode: 'play', l, t: 0, intro: 1, noise: 0, quietT: 0, loot: [], fall: [], first, near: null, tut: first ? 0 : -1, warned: false, dawn: false, dogWoke: false, last: { x: 0, z: 0 }, endT: 0, ownWoke: false, ran: false, chased: false, spotted: false, dropped: false, hid: 0, box: 0, slow: 0, dash: 0, cd: {}, vanish: !!st.sk.vanish, saved: !st.sk.balance, fuse: st.sk.fuse ? 45 : 0, thunder: 0, nextThunder: rnd(5, 8), stars: save.stars, music: 0, night: l.w || 'calm', prog: [0, 0, 0] };
   S.c = tune(l, st, S.stars, K); lights.power(S.night !== 'dark'); rain.visible = S.night === 'storm'; Sound.rain(S.night === 'storm');
   Object.assign(P, { x: START.x, z: START.z, vx: 0, vz: 0, a: -.25, spd: 0, run: 0, panic: 0, creak: -1 }); coon.root.rotation.y = P.a; coon.root.visible = true; box.visible = nose.visible = false;
   foes.setup(l, first); const homes = foes.homes;
@@ -103,7 +115,7 @@ function noise(n, x, z, o = {}) {
 function grab(l) {
   S.loot.splice(S.loot.indexOf(l), 1); const sx = l.x, sy = l.y, sz = l.z; tower.push(l); l.fx = sx; l.fy = sy; l.fz = sz; l.squash = 0; l.mesh.userData.outline.material.uniforms.c.value.copy(ink); S.box = 0;
   const n = tower.items.length, d = l.def; Sound.play('grab', 1, 1 + n * .07); Sound.play('whoosh', .7); fx.sparkle(sx, sy + .4, sz, d.legendary ? 30 : 9);
-  if (d.piece) { Sound.play('fanfare', .8); fx.word(d.name + '!', P.x, 2.7, P.z, { c: '#ffd35c', s: 1, d: 2 }); shake = .3; if (d.alarm) { const now = S; setTimeout(() => { if (S !== now || S.mode !== 'play') return; S.last.x = P.x; S.last.z = P.z; Sound.play('alarm', 1); ui.say('ALARM! The whole castle is awake!', 2.6); foes.everybodyUp(); noise(60, P.x, P.z, { raw: 1 }); }, 900); } else noise(10, P.x, P.z); }
+  if (d.piece) { Sound.play('fanfare', .8); fx.word(d.name + '!', P.x, 2.7, P.z, { c: '#ffd35c', s: 1, d: 2 }); shake = .3; if (d.alarm) { const now = S; setTimeout(() => { if (S !== now || S.mode !== 'play') return; S.last.x = P.x; S.last.z = P.z; Sound.play('alarm', 1); ui.say('ALARM! The whole castle is awake!', 2.6); foes.everybodyUp(); noise(60, P.x, P.z, { raw: 1 }); }, 900); } else noise(3, P.x, P.z); }
   else if (d.alarm) { Sound.play('alarm', 1); fx.word('ALARM!', P.x, 2.6, P.z, { c: '#ff7a5a', s: 1.1, d: 1.6 }); shake = .3; noise(48, P.x, P.z, { raw: 1 }); } else if (l.type === 'piggy') { Sound.play('oink', 1); noise(2.5, P.x, P.z); } else if (l.type === 'cactus') { Sound.play('yip', .8); fx.word('OUCH!', P.x, 2.2, P.z, { c: '#9ff0a0', s: .55 }); P.panic = 1; noise(4, P.x, P.z); } else if (l.type === 'mummy') { Sound.play('meow', .6, .7); fx.word('mrrow…', P.x, 2.2, P.z, { c: '#ffe9a0', s: .5 }); noise(2, P.x, P.z); } else if (d.squeak) { Sound.play('squeak', 1); fx.word('SQUEAK!', P.x, 2.2, P.z, { c: '#ffd35c', s: .55 }); noise(6, P.x, P.z); } else if (d.legendary) { Sound.play('clang', 1); fx.word('LEGENDARY!', P.x, 2.6, P.z, { c: '#ffd35c', s: 1, d: 1.6 }); noise(12, P.x, P.z); shake = .3; } else noise((.6 + d.w * .5) * st.hands, P.x, P.z);
   P.squash = 1; ui.pile(value(), n, tower.load, d, st); if (S.tut >= 0 && S.tut < 3) S.tut = 3;
 }
@@ -137,7 +149,7 @@ function updatePlayer(dt) {
   let lx = 0, ly = 0; if (S.near) { const a = Math.atan2(S.near.x - P.x, S.near.z - P.z) - P.a; lx = Math.sin(a); } if (tower.stress > .5) ly = 1;
   coon.update(dt, { speed: P.spd, run: P.run, load, stress: tower.stress, panic: P.panic, mode: 'play', lookX: lx, lookY: ly });
   if (coon.step) { // every footstep: loud when running, louder when loaded
-    const loud = P.run > .35 && S.box <= 0; Sound.play(loud ? 'run' : 'tip', loud ? .55 + load * .2 : .5); if (loud) { fx.puff(P.x, .06, P.z, 2, .13); noise((1.0 + load * .55), P.x, P.z); fx.ring(P.x, P.z, 1.1 + load * .5, 0xffffff); } else if (load > .55 && !st.sk.light) noise((load - .4) * .55, P.x, P.z); if (loud && tower.items.some(i => i.def.rattle)) { Sound.play('coin', .3, rnd(.7, 1.1)); fx.word('rattle!', P.x, 2.4, P.z, { s: .4, c: '#ffe25c' }); noise(3, P.x, P.z); } if (tower.items.some(i => i.def.thud)) { Sound.play('bump', .35); fx.puff(P.x, .06, P.z, 3, .16); noise(3.6, P.x, P.z); shake = Math.max(shake, .1); }
+    const loud = P.run > .35 && S.box <= 0; { const rm = roomAt(P.x, P.z), f = rm ? rm.floor[0] : 'grass'; Sound.play(loud ? 'run' : 'tip', (loud ? .55 + load * .2 : .5) * (f === 'carpet' ? .7 : 1), STEP[f] || 1); } if (loud) { fx.puff(P.x, .06, P.z, 2, .13); noise((1.0 + load * .55), P.x, P.z); fx.ring(P.x, P.z, 1.1 + load * .5, 0xffffff); } else if (load > .55 && !st.sk.light) noise((load - .4) * .55, P.x, P.z); if (loud && tower.items.some(i => i.def.rattle)) { Sound.play('coin', .3, rnd(.7, 1.1)); fx.word('rattle!', P.x, 2.4, P.z, { s: .4, c: '#ffe25c' }); noise(3, P.x, P.z); } if (tower.items.some(i => i.def.thud)) { Sound.play('bump', .35); fx.puff(P.x, .06, P.z, 3, .16); noise(3.6, P.x, P.z); shake = Math.max(shake, .1); }
   }
   if (P.run > .4 && mag > .3) S.ran = true;
   // the disco ball sings all the way home
@@ -213,6 +225,8 @@ function project(x, y, z) { v3.set(x, y, z).project(cam); return { x: (v3.x + 1)
 function step(dt) {
   time += dt; const slow = S.slow > 0 ? .3 : 1, w = dt * slow; S.t += S.mode === 'play' && (input.used || S.t > 0) ? w : 0;
   if (S.mode === 'play') {
+    if (S.intro && Math.hypot(P.x - START.x, P.z - START.z) > 3) { S.intro = 0; ui.introOff(); } // the player is on the way: do not cover the view
+    if (S.night !== 'storm' && S.noise < 40 && Math.random() < dt * .4 && !roomAt(P.x, P.z)) Sound.play('cricket', rnd(.4, 1));
     for (const k in S.cd) S.cd[k] = Math.max(0, S.cd[k] - dt); S.slow = Math.max(0, S.slow - dt); if (S.box > 0) { S.box -= dt; if (S.box <= 0) { S.box = .01; openBox(); } }
     updatePlayer(dt); updateLoot(dt); updateSafe(dt); S.quietT += w; S.hid = Math.max(0, S.hid - dt); if (S.hid > .6 && Math.random() < dt * 14) smokePuff(1);
     if (S.night === 'storm') { S.thunder = Math.max(0, S.thunder - w); S.nextThunder -= w; if (S.nextThunder < 0) { S.nextThunder = rnd(8, 13); S.thunder = 2.6; flash = 1; setTimeout(() => Sound.play('thunder', 1), 120); } } if (S.quietT > .5) S.noise = Math.max(S.dawn ? 60 : 0, S.noise - w * (S.quietT > 2 ? 3.8 : 2.3));
@@ -230,13 +244,13 @@ function step(dt) {
 
 /* ---------- main menu: the raccoon at home. The den fills up while you play ---------- */
 const HOME = { x: 4.5, z: 5.4 }; let party = 0, showTop = 0, denG = null, babies = [], can = null, wide = 0;
-const kid = (() => { let make = null; return () => { if (!make) { const r = new Raccoon(); r.update(.01, { speed: 0, run: 0, load: 0, stress: 0, panic: 0, mode: 'play' }); make = bake(r.root); } return make(); }; })();
+const kid = (() => { let make = null; return () => { if (!make) { detail.k = .55; const r = new Raccoon(); detail.k = 1; r.update(.01, { speed: 0, run: 0, load: 0, stress: 0, panic: 0, mode: 'play' }); make = bake(r.root); } return make(); }; })();
 const GHOST = new THREE.MeshBasicMaterial({ color: 0x241c52, transparent: true, opacity: .5, depthWrite: false });
 function canMesh(have) { const g = new Geo(2); have.forEach((h, i) => { if (h) canPart(g, i); }); return g; }
 function dress() { // everything in the den that depends on your progress
   if (denG) { MAP.group.remove(denG); denG.traverse(o => { if (o.isMesh && o.geometry !== babies[0]?.geometry) o.geometry.dispose(); }); } denG = new THREE.Group(); MAP.group.add(denG); babies = [];
   for (const [id, d] of Object.entries(DEN)) if (save.den[id]) { const m = furnitureMesh(id); m.position.set(d.at[0], 0, d.at[1]); m.rotation.y = d.at[2]; m.scale.setScalar(d.at[3]); denG.add(m); }
-  const have = pieces(save), n = have.filter(Boolean).length, g = new Geo(2); g.cyl(.62, .7, .34, 0x8a93b8, 0, 0, 0, { rs: 22 }).cyl(.56, .6, .08, 0xb8bfe0, 0, .33, 0, { rs: 22 }); const ped = g.mesh(); can = new THREE.Group(); can.position.set(2.75, 0, 4.1); can.add(ped); const c = new THREE.Group(); c.position.y = .41; can.add(c); if (n) { c.add(canMesh(have).mesh(1)); can.userData.c = c; } if (n < 5) c.add(new THREE.Mesh(canMesh(have.map(h => !h)).geometry(), GHOST)); denG.add(can); // missing pieces are a shadow of themselves
+  shadows.dirty = true; const have = pieces(save), n = have.filter(Boolean).length, g = new Geo(2); g.cyl(.62, .7, .34, 0x8a93b8, 0, 0, 0, { rs: 22 }).cyl(.56, .6, .08, 0xb8bfe0, 0, .33, 0, { rs: 22 }); const ped = g.mesh(); can = new THREE.Group(); can.position.set(2.75, 0, 4.1); can.add(ped); const c = new THREE.Group(); c.position.y = .41; can.add(c); if (n) { c.add(canMesh(have).mesh(1)); can.userData.c = c; } if (n < 5) c.add(new THREE.Mesh(canMesh(have.map(h => !h)).geometry(), GHOST)); denG.add(can); // missing pieces are a shadow of themselves
   const spots = [[5.95, 4.7, -.3], [3.3, 6.3, .3], [6.2, 6, -.5], [1.8, 5.2, .6], [7.1, 5, -.7]]; for (let i = 0; i < n; i++) { const b = kid(); b.position.set(spots[i][0], 0, spots[i][1]); b.rotation.y = spots[i][2]; b.scale.setScalar(.42 + (i % 3) * .05); b.userData = { p: i * 1.7, y: 0 }; denG.add(b); babies.push(b); }
 }
 function menu() {
@@ -245,7 +259,7 @@ function menu() {
   S.show = pool.map(t => { const mesh = lootMesh(t); mesh.visible = false; scene.add(mesh); return { type: t, def: LOOT[t], mesh, x: P.x, y: 1, z: P.z, vx: 0, vz: 0 }; }); tower.cap = 30; ui.menu();
 }
 function menuStep(dt) {
-  party = Math.max(0, party - dt); coon.root.position.set(P.x, 0, P.z); coon.root.rotation.y = P.a; const w = Math.sin(time * 1.3);
+  if (Math.random() < dt * .35) Sound.play('cricket', rnd(.4, 1)); party = Math.max(0, party - dt); coon.root.position.set(P.x, 0, P.z); coon.root.rotation.y = P.a; const w = Math.sin(time * 1.3);
   coon.update(dt, { speed: 0, run: 0, load: .3, stress: 0, panic: 0, mode: party > 0 ? 'dance' : 'play', lookX: Math.sin(time * .7), lookY: 0 }); coon.body.scale.set(1, 1, 1); if (!party) { coon.head.rotation.y = -.25 + Math.sin(time * .6) * .25; coon.body.rotation.z = w * .05; }
   basePoint(); if (showTop < S.show.length && time > (S.nextShow || 0)) { const l = S.show[showTop++]; S.nextShow = time + .16; l.mesh.visible = true; tower.update(dt, basePt, P.a, 0); tower.push(l); l.fx = P.x - 3; l.fy = 5; l.fz = P.z; }
   tower.update(dt, basePt, P.a, w * .07 + (party ? Math.sin(time * 9.4) * .05 : 0)); if (Math.random() < dt * 1.5) fx.sparkle(P.x + rnd(-1, 1), rnd(1, 3), P.z, 1);
@@ -254,16 +268,16 @@ function menuStep(dt) {
   if (save.den.campfire && Math.random() < dt * 16) { const [x, z] = DEN.campfire.at; fx.add({ x: x + rnd(-.25, .25), y: .4, z: z + rnd(-.2, .2), vy: rnd(1, 2), s: rnd(.12, .3), d: rnd(.4, .9), c: pick([0xffb02f, 0xff7a3c, 0xffe25c]), a: .9, drag: .5 }); } if (save.den.hottub && Math.random() < dt * 5) { const [x, z] = DEN.hottub.at; fx.puff(x + rnd(-.7, .7), 1, z + rnd(-.6, .6), 1, .3, 0xe8f6ff); }
 }
 function menuView(dt) {
-  wide = damp(wide, ui.sh === 'den' ? 1 : 0, 4, dt); const n = clamp(cam.aspect / 1.78, .75, 1.2), t = Math.sin(time * .25) * .18, k = wide * wide * (3 - 2 * wide), D = 6.9 / Math.min(n, 1); cam.position.set(lerp(P.x - 2.2 + t, .4, k), lerp(3.1, 6.2, k), lerp(P.z + D, 17 / Math.min(n, 1), k)); camAt.set(lerp(P.x - 2.05 * n + t * .4, .2 - (n - 1) * 3, k), lerp(1.75, 1.2, k), lerp(P.z, 2.4, k)); cam.lookAt(camAt); U.player.value.set(0, 0, 99); U.time.value = time; moon.target.position.set(P.x, 0, P.z - 2); moon.position.copy(moon.target.position).add(v3.set(-9, 19, 9)); hemi.color.setRGB(.33, .38, .95); moon.color.setRGB(.6, .66, 1); hemi.intensity = 1.9; moon.intensity = 1.55; lights.update(P.x, P.z + .6, [], 0); Sound.mood(0, 0, false); renderer.render(scene, cam);
+  wide = damp(wide, ui.sh === 'den' ? 1 : 0, 4, dt); const n = clamp(cam.aspect / 1.78, .75, 1.2), t = Math.sin(time * .25) * .18, k = wide * wide * (3 - 2 * wide), D = 6.9 / Math.min(n, 1); cam.position.set(lerp(P.x - 2.2 + t, .4, k), lerp(3.1, 6.2, k), lerp(P.z + D, 17 / Math.min(n, 1), k)); camAt.set(lerp(P.x - 2.05 * n + t * .4, .2 - (n - 1) * 3, k), lerp(1.75, 1.2, k), lerp(P.z, 2.4, k)); cam.lookAt(camAt); U.player.value.set(0, 0, 99); U.time.value = time; air(.33, .38, .95, 1.9, .6, .66, 1, 1.55); U.beam.value = .22; lights.update(P.x, P.z + .6, [], 0); Sound.mood(0, 0, false); draw(lerp(P.x, .5, k), lerp(P.z - 1, 2, k));
 }
 function view(dt) {
   if (S.mode === 'menu') return menuView(dt);
   // camera: looks a little ahead, backs off for tall piles, comes close for the endings
   const O = S.by, end = S.mode !== 'play', z = end ? .62 : 1 + clamp((tower.height - 1.5) * .07, 0, .3); zoom = damp(zoom, z, end ? 3 : 2, dt); const fx0 = O ? (P.x + O.x) / 2 : P.x, fz0 = O ? (P.z + O.z) / 2 : P.z, lead = S.dash > 0 ? .1 : .32;
-  camPos.x = damp(camPos.x, fx0 + P.vx * lead, 4.5, dt); camPos.z = damp(camPos.z, fz0 + P.vz * lead, 4.5, dt); shake = Math.max(0, shake - dt * .9); const sx = Math.sin(time * 71) * shake * .5, sy = Math.cos(time * 83) * shake * .5;
+  camPos.x = damp(camPos.x, fx0 + P.vx * lead, 4.5, dt); camPos.z = damp(camPos.z, fz0 + P.vz * lead, 4.5, dt); shake = Math.max(0, shake - dt * .9); const sk = set.shake ? shake * .5 : 0, sx = Math.sin(time * 71) * sk, sy = Math.cos(time * 83) * sk;
   const narrow = clamp(1.6 / cam.aspect, 1, 1.5), H = 12.7 * zoom * narrow, B = 10.7 * zoom * narrow, up = end ? .75 : .35 + tower.height * .18; cam.position.set(camPos.x + sx, H + up + sy, camPos.z + B); camAt.set(camPos.x + sx * .5, up, camPos.z - .35); cam.lookAt(camAt);
-  U.player.value.set(P.x, 0, P.z); U.time.value = time; const sn = .4; moon.target.position.set(Math.round(camPos.x / sn) * sn, 0, Math.round(camPos.z / sn) * sn - 1); moon.position.copy(moon.target.position).add(v3.set(-9, 19, 5));
-  const dawn = clamp((S.t - S.c.sunrise + 25) / 25); hemi.color.setRGB(lerp(.27, .85, dawn), lerp(.33, .5, dawn), lerp(.91, .7, dawn)); moon.color.setRGB(lerp(.48, 1, dawn), lerp(.56, .6, dawn), lerp(1, .5, dawn)); flash = Math.max(0, flash - dt * 1.6); const fl = flash * (.6 + .4 * Math.sin(flash * 40)); hemi.intensity = (S.night === 'dark' ? .85 : S.night === 'storm' ? 1.5 : 1.75) + fl * 3.2; moon.intensity = S.night === 'dark' ? 1.1 : 1.55; rain.material.uniforms.c.value.set(camPos.x, camPos.z);
+  U.player.value.set(P.x, 0, P.z); U.time.value = time;
+  const dawn = clamp((S.t - S.c.sunrise + 25) / 25); flash = Math.max(0, flash - dt * 1.6); const fl = flash * (.6 + .4 * Math.sin(flash * 40)); air(lerp(.27, .85, dawn), lerp(.33, .5, dawn), lerp(.91, .7, dawn), (S.night === 'dark' ? .85 : S.night === 'storm' ? 1.5 : 1.75) + fl * 3.2, lerp(.48, 1, dawn), lerp(.56, .6, dawn), lerp(1, .5, dawn), S.night === 'dark' ? 1.1 : 1.55); U.beam.value = S.night === 'dark' ? .3 : S.night === 'storm' ? .1 + fl : .2; rain.material.uniforms.c.value.set(camPos.x, camPos.z);
   box.visible = S.box > 0; if (box.visible) { box.position.set(P.x, 0, P.z); box.rotation.set(0, P.a, P.spd > .4 ? Math.sin(time * 14) * .06 : 0); }
   lights.update(P.x, P.z, foes.cones(), tower.items.length ? .75 + Math.sin(time * 4) * .25 : .45);
   stashRing.scale.setScalar(1 + Math.sin(time * 3) * .05); stashRing.material.opacity = tower.items.length ? .9 : .45;
@@ -274,12 +288,17 @@ function view(dt) {
   const play = S.mode === 'play', ds = foes.dogState, ms = foes.manState; if (play && (S.pt = (S.pt || 0) - dt) < 0) { S.pt = .15; S.prog = progress(S.l, report()); }
   hud.noise = damp(hud.noise, S.noise, 12, dt); Sound.mood(clamp(hud.noise / 100), foes.chaser?.state === 'chase' ? 1 : 0, play);
   let nr = play && S.near ? { l: S.near, val: S.near.val * (S.near.type === S.want ? K.want : 1), p: project(S.near.x, S.near.y + S.near.def.h + .35, S.near.z) } : null; if (play && !nr && nearSafe()) nr = { safe: S.safe.k, can: !!st.sk.safe, p: project(S.safe.x, 1.2, S.safe.z) };
-  ui.frame({ S, st, noise: hud.noise, near: nr, home: play && tower.items.length ? project(STASH.x, .5, STASH.z) : null, dog: ds, owner: ms, touch: input.touch, left: clamp(1 - S.t / S.c.sunrise), stress: tower.stress, load: tower.load, thunder: S.thunder > 0, hid: S.hid > 0 || S.box > 0 && P.spd < .4, foes: play && st.sk.eyes ? [...foes.men, ...foes.dogs].map(m => ({ man: !!m.model.capTip, state: m.state, p: project(m.x, 1, m.z) })) : [] });
-  renderer.render(scene, cam);
+  ui.frame({ S, st, noise: hud.noise, near: nr, home: play && tower.items.length ? project(STASH.x, .5, STASH.z) : null, dog: ds, owner: ms, touch: input.touch, left: clamp(1 - S.t / S.c.sunrise), stress: tower.stress, load: tower.load, thunder: S.thunder > 0, hid: S.hid > 0 || S.box > 0 && P.spd < .4, foes: play && st.sk.eyes ? [...foes.men, ...foes.dogs].map(m => ({ man: foes.men.includes(m), look: m.look, state: m.state, p: project(m.x, 1, m.z) })) : [] });
+  draw(camPos.x, camPos.z - 1);
 }
 let last = performance.now(), hold = false, paused = false;
-function pause(on) { if (on === paused || S.mode !== 'play' && on) return; paused = on; ui.pause(on); on ? Platform.gameplayStop() : S.mode === 'play' && Platform.gameplayStart(); Sound.duck(on); last = performance.now(); }
-function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (hold) return; watchSpeed(raw); const dt = clamp(raw, .0005, .1), n = Math.ceil(dt / (1 / 60) - .05) || 1; if (!paused) for (let i = 0; i < n; i++) step(dt / n); view(paused ? .0001 : dt); }
+function pause(on) { if (on === paused || S.mode !== 'play' && on) return; paused = on; input.grabQ = 0; ui.pause(on); on ? Platform.gameplayStop() : S.mode === 'play' && Platform.gameplayStart(); Sound.duck(on); last = performance.now(); }
+let fpsT = 0;
+function loop(t) {
+  requestAnimationFrame(loop); if (hold) { last = t; return; } const gap = t - last; if (gap < (set.eco ? 30 : 10.5)) return; // very fast screens do not need every picture: saves battery
+  last = t; const raw = gap / 1000; gfx.tick(raw, set.eco ? 1 / 30 : 1 / 60); if (set.fps && (fpsT -= raw) < 0) { fpsT = .5; ui.speed(gfx); }
+  const dt = clamp(raw, .0005, .1), n = Math.ceil(dt / (1 / 60) - .05) || 1; if (!paused) for (let i = 0; i < n; i++) step(dt / n); view(paused ? .0001 : dt);
+}
 
 /* ---------- start ---------- */
 input.onFirst = () => Sound.unlock(); addEventListener('touchend', () => Sound.unlock()); addEventListener('click', () => Sound.unlock());
@@ -290,6 +309,7 @@ Platform.onMute(v => Sound.mute(v || save.mute)); Sound.mute(save.mute);
 const pay = (cost, fn) => { if (save.coins < cost) { Sound.play('no', 1); return false; } save.coins -= cost; fn(); store(); Sound.play('buy', 1); return true; };
 const leave = fn => { ui.hideResults(); if (S.story) { const k = S.story; S.story = null; save.story[k] = 1; store(); ui.story(STORY[k], pieces(save), () => fn(k)); } else fn(); }; // tell the next bit of the story first
 ui.on = {
+  set: (k, v) => settings(k, v), gfx: () => gfx, reset: () => { Platform.save({ set, mute: save.mute }); location.reload(); },
   again: async () => { await Platform.breakAd(); leave(() => begin(S.l.id)); }, next: async () => { const n = S.next ?? S.l.id; await Platform.breakAd(); leave(k => k === 'p4' ? menu() : begin(n)); }, play: id => { begin(id); Sound.play('win', .25); },
   menu: () => { if (paused) { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } } leave(menu); }, pause: v => pause(v), gadget: id => gadget(id), skill: id => skill(id), retry: () => { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } begin(S.l.id); },
   gad: id => save.gad[id] < gadgetMax(id, save.up) ? pay(GADGETS[id].cost, () => save.gad[id]++) : (Sound.play('no', 1), false),
@@ -301,4 +321,4 @@ Platform.init().then(async () => {
   try { await Promise.race([document.fonts.load("20px 'Lilita One'"), new Promise(r => setTimeout(r, 800))]); } catch { /* fine */ }
   if (save.rounds > 0) menu(); else { place('cottage'); newRound(level(0)); } renderer.compile(scene, cam); view(.016); Platform.loadingDone(); document.getElementById('load').classList.add('gone'); last = performance.now(); requestAnimationFrame(loop);
 });
-if (__DEV__) window.__g = { get S() { return S; }, get st() { return st; }, set st(v) { st = v; }, P, foes, tower, save, input, step, view, grab, noise, newRound, begin, place, level, coon, scene, cam, renderer, escape, menu, gadget, skill, wear, pause, ui, HATS, DEN, SKILLS, hatMesh, furnitureMesh, dress, set party(v) { party = v; }, caught, get slots() { return slots; }, get creaks() { return creaks; }, get MAP() { return MAP; }, findPath, STASH, START, lootMesh, LOOT, K, stats, set hold(v) { hold = v; }, get time() { return time; }, sees, q, THREE };
+if (__DEV__) window.__g = { get S() { return S; }, get st() { return st; }, set st(v) { st = v; }, P, foes, tower, save, input, step, view, grab, noise, newRound, begin, place, level, coon, scene, cam, renderer, escape, menu, gadget, skill, wear, pause, ui, HATS, DEN, SKILLS, hatMesh, furnitureMesh, dress, set party(v) { party = v; }, caught, get slots() { return slots; }, get creaks() { return creaks; }, get MAP() { return MAP; }, findPath, collide, STASH, START, lootMesh, LOOT, K, stats, set hold(v) { hold = v; }, get time() { return time; }, sees, q: gfx, gfx, shadows, set, settings, U, THREE };

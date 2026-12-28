@@ -1,6 +1,6 @@
 // All sound is made by the computer itself: no files to download.
 import { clamp } from './geo.js';
-let ac = null, master, sfx, music, wet, noiseBuf, muted = false, next = 0, stepN = 0, tension = 0, chase = 0, playing = false, key = 0, rainG = null, wantRain = false;
+let ac = null, master, sfx, music, wet, noiseBuf, muted = false, next = 0, stepN = 0, tension = 0, chase = 0, playing = false, key = 0, volM = .8, volS = .8, ducked = false, rainG = null, wantRain = false;
 const now = () => ac.currentTime;
 
 export const Sound = {
@@ -9,7 +9,7 @@ export const Sound = {
     if (!ac) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C();
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.connect(ac.destination);
-      master = ac.createGain(); master.gain.value = muted ? 0 : .8; master.connect(comp); sfx = ac.createGain(); sfx.gain.value = .9; sfx.connect(master); music = ac.createGain(); music.gain.value = .42; music.connect(master);
+      master = ac.createGain(); master.gain.value = muted ? 0 : .8; master.connect(comp); sfx = ac.createGain(); sfx.gain.value = 1.125 * volS; sfx.connect(master); music = ac.createGain(); music.gain.value = .525 * volM; music.connect(master);
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const ir = ac.createBuffer(2, ac.sampleRate * .9, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } const cv = ac.createConvolver(); cv.buffer = ir; wet = ac.createGain(); wet.gain.value = .16; wet.connect(cv); cv.connect(master);
       sfx.connect(wet); music.connect(wet); next = now() + .1; setInterval(tick, 60); if (wantRain) this.rain(true);
@@ -18,10 +18,11 @@ export const Sound = {
   },
   mute(v) { muted = v; if (ac) master.gain.setTargetAtTime(v ? 0 : .8, now(), .03); },
   hidden(h) { if (ac) h ? ac.suspend() : ac.resume().catch(() => {}); },
-  duck(on) { if (ac) { music.gain.setTargetAtTime(on ? .15 : .42, now(), .1); } },
+  volume(m, s) { volM = m; volS = s; if (ac) { sfx.gain.setTargetAtTime(1.125 * s, now(), .05); this.duck(ducked); } }, // both 0..1
+  duck(on) { ducked = on; if (ac) music.gain.setTargetAtTime((on ? .19 : .525) * volM, now(), .1); },
   key(k) { key = k; }, // every place plays the tune a bit higher or lower
   mood(t, c, on) { tension = t; chase = c; playing = on; },
-  rain(on) { if (!ac) { wantRain = on; return; } wantRain = on; if (on && !rainG) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(); rainG = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = .4; rainG.gain.value = 0; s.connect(f); f.connect(rainG); rainG.connect(master); s.start(); } if (rainG) rainG.gain.setTargetAtTime(on ? .09 : 0, now(), .5); },
+  rain(on) { if (!ac) { wantRain = on; return; } wantRain = on; if (on && !rainG) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(); rainG = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = .4; rainG.gain.value = 0; s.connect(f); f.connect(rainG); rainG.connect(sfx); s.start(); } if (rainG) rainG.gain.setTargetAtTime(on ? .09 : 0, now(), .5); },
   play(name, v = 1, p = 1) { if (ac && ac.state === 'running' && !muted && v > .02 && S[name]) S[name](now(), v, p); },
 };
 
@@ -32,8 +33,9 @@ const R = (a, b) => a + Math.random() * (b - a);
 function voice(t, f0, f1, dur, vol, a, b, a1 = a, b1 = b) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .04); g.gain.setValueAtTime(vol, t + dur * .7); g.gain.linearRampToValueAtTime(.0001, t + dur); for (const [x, y] of [[a, a1], [b, b1]]) { const q = ac.createBiquadFilter(); q.type = 'bandpass'; q.Q.value = 6; q.frequency.setValueAtTime(x, t); q.frequency.linearRampToValueAtTime(y, t + dur); o.connect(q); q.connect(g); } g.connect(sfx); o.start(t); o.stop(t + dur + .02); }
 
 const S = {
-  tip: (t, v) => { hiss(t, .05, .1 * v, 'lowpass', 700); tone(t, 170, 90, .05, .06 * v); },
-  run: (t, v) => { hiss(t, .07, .32 * v, 'lowpass', 1100); tone(t, 150, 60, .09, .32 * v); },
+  tip: (t, v, p) => { hiss(t, .05, .1 * v, 'lowpass', 700 * p * p); tone(t, 170 * p, 90, .05, .06 * v); },
+  run: (t, v, p) => { hiss(t, .07, .32 * v, 'lowpass', 1100 * p * p); tone(t, 150 * p, 60, .09, .32 * v); },
+  cricket: (t, v) => { const f = R(3900, 4600); for (let i = 0; i < 9; i++) if (i % 3 < 2 || i > 5) tone(t + i * .055, f, f * 1.02, .035, .022 * v, 'triangle'); },
   creak: (t, v) => { for (let i = 0; i < 15; i++) { const u = t + i * .026 + R(0, .008), f = 330 + Math.sin(i / 14 * 3) * 260; tone(u, f, f * 1.1, .035, .13 * v, 'sawtooth'); hiss(u, .02, .14 * v, 'bandpass', f * 3, 5); } },
   bump: (t, v) => { tone(t, 130, 45, .2, .75 * v); hiss(t, .1, .4 * v, 'lowpass', 800); tone(t + .02, 420, 380, .12, .14 * v, 'triangle'); },
   clatter: (t, v, p) => { for (let i = 0; i < 9; i++) { const u = t + Math.pow(i / 9, 1.4) * .75 + R(0, .02), k = v * (1 - i / 11); tone(u, R(500, 1900) * p, R(400, 1500) * p, R(.08, .25), .16 * k, 'triangle'); tone(u, R(2100, 4200) * p, R(2100, 4200) * p, .1, .05 * k); hiss(u, .04, .3 * k, 'bandpass', R(900, 3200), 2); } tone(t, 110, 50, .22, .55 * v); },

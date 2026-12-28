@@ -26,10 +26,10 @@ export function safeMesh() {
   const d = new THREE.Group(); d.position.set(-.35, 0, .34); const h = new Geo(2); h.box(.7, .68, .08, 0x7f8fc6, .35, .14, .03, { rad: .04, gloss: .5 }).cyl(.15, .15, .06, 0xffd35c, .35, .5, .09, { c: 1, r: [Math.PI / 2, 0, 0], gloss: 1, rs: 20 }).cyl(.05, .05, .08, 0x3a3560, .35, .5, .11, { c: 1, r: [Math.PI / 2, 0, 0] }).box(.04, .16, .04, 0xffffff, .56, .42, .09, { rad: .01 }); d.add(h.mesh(1)); root.add(d); root.userData = { door: d }; return root;
 }
 export function boxMesh() { const g = new Geo(2), C = 0xd9a566, D = 0xb9854a; g.box(1.12, 1.2, 1.06, C, 0, .04, 0, { rad: .04 }).box(.2, 1.21, 1.08, 0xf2dcae, 0, .04, 0, { rad: .01 }).box(.5, .16, .03, 0x1b1530, 0, .72, .53, { rad: .05 }); for (const s of [-1, 1]) g.ball(.075, .07, .02, 0xffffff, s * .12, .8, .55, { glow: .9, ws: 12, hs: 9 }).ball(.038, .042, .015, 0x1b1530, s * .11, .8, .568, { ws: 9, hs: 7 }).box(.5, .04, .4, D, s * .5, 1.24, 0, { rad: .01, r: [0, 0, s * -.5] }); g.box(.3, .3, .02, 0xe8433f, .3, .2, .53, { rad: .01, r: [0, 0, .1] }).box(.05, .2, .02, 0xffffff, .3, .25, .545, { rad: 0, r: [0, 0, .1] }); return g.mesh(1); }
-export function plinthMesh() { const g = new Geo(2); g.cyl(.72, .78, .08, 0xffd35c, 0, 0, 0, { rs: 34, gloss: .8 }).cyl(.6, .6, .05, 0xb02f55, 0, .07, 0, { rs: 34 }); const m = g.mesh(); m.castShadow = false; return m; }
+export function plinthMesh() { const g = new Geo(2); g.cyl(.72, .78, .08, 0xffd35c, 0, 0, 0, { rs: 34, gloss: .8 }).cyl(.6, .6, .05, 0xb02f55, 0, .07, 0, { rs: 34 }); const m = g.mesh(); m.layers.disable(1); return m; }
 
 // Bakes a jointed character into one single mesh, so a crowd of little raccoons costs almost nothing.
 export function bake(root) {
   root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), L = [], mt = new THREE.Matrix4(); root.traverse(o => { if (o.isMesh && o.material === toon) { const g = o.geometry.clone(); g.applyMatrix4(mt.multiplyMatrices(inv, o.matrixWorld)); L.push(g); } });
-  const geo = mergeGeometries(L), make = () => { const m = new THREE.Mesh(geo, toon); m.castShadow = true; m.receiveShadow = true; m.add(new THREE.Mesh(geo, outlineMat)); return m; }; return make;
+  const geo = mergeGeometries(L), make = () => { const m = new THREE.Mesh(geo, toon); m.layers.enable(1); m.add(new THREE.Mesh(geo, outlineMat)); return m; }; return make;
 }

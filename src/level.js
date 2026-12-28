@@ -1,7 +1,8 @@
 // Turns a floor plan into a place: 3D build, floor painting, collisions, line of sight and path finding.
 // Places are built when you first go there. The variables below always describe the place you are in now.
 import * as THREE from 'three';
-import { Geo, LM, toonHouse, makeToon, rnd, clamp } from './geo.js';
+import { Geo, LM, quality, toonHouse, toon, toonYard, makeToon, rnd, clamp } from './geo.js';
+import { ambient } from './ambient.js';
 import { F } from './furniture.js';
 import { MAPS } from './maps.js';
 
@@ -21,7 +22,7 @@ export function useMap(id, scene) { // go somewhere. Only the den and one house 
 function build(id) {
   const D = MAPS[id], group = new THREE.Group(); ROOMS = D.rooms; solids = []; lamps = []; creaks = D.creaks; beds = D.beds; windows = D.windows;
   baskets = D.baskets.map(([x, z, ry]) => ({ x, z, ry })); slots = D.slots.map(([x, z, y = 0]) => ({ x, z, y, floor: !y, room: roomAt(x, z)?.id })); FOOT = ROOMS.reduce((f, r) => [Math.min(f[0], r.x0), Math.max(f[1], r.x1), Math.min(f[2], r.z0), Math.max(f[3], r.z1)], [99, -99, 99, -99]);
-  const g = new Geo(1), doors = [], trim = D.trim || 0x2b2352;
+  const g = new Geo(1), spots = g.spots = [], doors = [], trim = D.trim || 0x2b2352;
   /* walls */
   const wallPiece = (x, z, w, d, alongX) => {
     const a = alongX ? roomAt(x, z - .4) : roomAt(x - .4, z), b = alongX ? roomAt(x, z + .4) : roomAt(x + .4, z), i = Math.round((alongX ? x : z) * 2) & 1;
@@ -46,28 +47,27 @@ function build(id) {
   for (const [type, x, z, ry, c] of D.walls) { g.at(x, .15, z + T + .03, ry); F[type](g, c); }
   for (const b of D.beds) if (b.stool) { g.at(b.x, 0, b.z); g.cyl(.3, .34, .08, 0x3a3560, 0, 0, 0).cyl(.05, .05, .4, 0x8fa0d0, 0, .05, 0, { rs: 8 }).cyl(.36, .34, .1, 0xd8483c, 0, .4, 0); }
   for (const [x, z, r, c] of D.lamps) lamps.push({ x, z, r, c });
-  if (g.parts.length) { g.at(0, 0, 0); const house = new THREE.Mesh(g.geometry(), toonHouse); house.castShadow = house.receiveShadow = true; group.add(house); }
-  const y = new Geo(1); YARDS[D.yard](y, D); y.at(0, 0, 0); const yard = new THREE.Mesh(y.geometry(), yardMat); yard.castShadow = yard.receiveShadow = true; group.add(yard);
-  const ground = paintGround(D, doors); group.add(ground); buildNav();
+  g.at(0, 0, 0); g.scenery(toonHouse, group);
+  const y = new Geo(1); y.spots = spots; YARDS[D.yard](y, D); y.at(0, 0, 0); y.scenery(toonYard, group);
+  const ground = paintGround(D, doors); group.add(ground); buildNav(); const amb = ambient(D, spots, lamps, windows); group.add(amb);
   const state = { ROOMS, solids, slots, beds, baskets, lamps, creaks, windows, FOOT, nav, NX, NZ };
-  return { id, def: D, group, state, dispose() { group.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); ground.userData.tex.dispose(); ground.userData.mat.dispose(); this.light?.forEach(t => t.dispose()); } };
+  return { id, def: D, group, amb, state, dispose() { group.traverse(o => o.geometry?.dispose()); ground.userData.tex.dispose(); ground.userData.mat.dispose(); this.light?.forEach(t => t.dispose()); } };
 }
-const yardMat = makeToon();
-export function furnitureMesh(type, o = {}) { const g = new Geo(1); F[type](g, o); const m = new THREE.Mesh(g.geometry(), yardMat); m.castShadow = m.receiveShadow = true; return m; }
+export function furnitureMesh(type, o = {}) { const g = new Geo(1); F[type](g, o); const m = new THREE.Mesh(g.geometry(), toonYard); m.layers.enable(2); return m; }
 export function basketMesh() { const g = new Geo(2); F.basket(g); return g.mesh(); }
 
 /* ---------- gardens ---------- */
 const kit = y => {
   const K = {
     fence(c = 0xd8c7f0, d = 0xb9a5dc) { const f = (x, z, ry) => { y.at(x, 0, z, ry); for (let i = -1; i <= 1; i += .5) y.box(.36, .86, .1, c, i, 0, 0, { rad: 0 }).add(new THREE.CylinderGeometry(.18, .18, .1, 10, 1, false, Math.PI / 2, Math.PI), c, { p: [i, .86, 0], r: [-Math.PI / 2, 0, 0] }); y.box(2.5, .12, .08, d, 0, .28, -.07, { rad: 0 }).box(2.5, .12, .08, d, 0, .66, -.07, { rad: 0 }); }; for (let x = -15.7; x <= 16; x += 2.5) { f(x, 16.4, Math.PI); f(x, -12.8, 0); } for (let z = -11.6; z <= 15.6; z += 2.5) { f(-16.8, z, Math.PI / 2); f(16.8, z, -Math.PI / 2); } },
-    hedge(c = 0x2f8f6a) { for (const [x, z, w, d] of [[0, 16.5, 34, .9], [0, -12.9, 34, .9], [-16.9, 2, .9, 29], [16.9, 2, .9, 29]]) { y.at(x, 0, z); y.box(w, 1, d, c, 0, 0, 0, { rad: .2 }); for (let i = 0; i < 22; i++) y.ball(.1, .1, .1, i % 2 ? 0xffb3d0 : 0x45b585, rnd(-w / 2, w / 2), rnd(.8, 1.02), rnd(-d / 2, d / 2), { ws: 6, hs: 5 }); } },
+    hedge(c = 0x2f8f6a) { for (const [x, z, w, d] of [[0, 16.5, 34, .9], [0, -12.9, 34, .9], [-16.9, 2, .9, 29], [16.9, 2, .9, 29]]) { y.at(x, 0, z); y.box(w, 1, d, c, 0, 0, 0, { rad: .2 }); for (let i = 0; i < 22; i++) y.ball(.1, .1, .1, i % 2 ? 0xffb3d0 : 0x45b585, rnd(-w / 2, w / 2), rnd(.8, 1.02), rnd(-d / 2, d / 2), { ws: 6, hs: 5, sway: .2 }); } },
     rail() { for (const [x, z, w, d] of [[0, 16.5, 33, .14], [0, -12.9, 33, .14], [-16.9, 2, .14, 29], [16.9, 2, .14, 29]]) { y.at(x, 0, z); y.box(w, .3, d, 0xffc93c, 0, .5, 0, { rad: .05 }); const n = 12; for (let i = 0; i <= n; i++) y.cyl(.08, .08, .55, 0x8fa0d0, (i / n - .5) * (w > 1 ? w : 0), 0, (i / n - .5) * (d > 1 ? d : 0), { rs: 7 }); } },
-    bush(x, z, s = 1, c = 0x2f8f6a) { y.at(x, 0, z); for (let i = 0; i < 5; i++) { const a = i * 1.26; y.ball(.55 * s, .5 * s, .55 * s, i % 2 ? c : 0x3aa578, Math.cos(a) * .42 * s, .42 * s, Math.sin(a) * .42 * s, { ws: 10, hs: 8 }); } y.ball(.6 * s, .6 * s, .6 * s, 0x45b585, 0, .72 * s, 0, { ws: 10, hs: 8 }); for (let i = 0; i < 5; i++) y.ball(.07, .07, .07, 0xffb3d0, rnd(-.5, .5) * s, rnd(.8, 1.1) * s, rnd(.1, .5) * s, { ws: 6, hs: 5 }); solid(x, z, 1.3 * s, 1.1 * s); },
-    tree(x, z, s = 1) { y.at(x, 0, z); y.cyl(.2 * s, .3 * s, 1.4 * s, 0x6b4a5e, 0, 0, 0, { rs: 10 }); for (const [a, b, c, r] of [[0, 2, 0, 1.05], [.6, 1.7, .3, .75], [-.6, 1.8, .2, .8], [.1, 1.7, -.6, .75], [.1, 2.7, .1, .7]]) y.ball(r * s, r * .9 * s, r * s, b > 1.9 ? 0x45b585 : 0x2f8f6a, a * s, b * s, c * s, { ws: 12, hs: 9 }); solid(x, z, .7 * s, .7 * s); },
-    pine(x, z, s = 1) { y.at(x, 0, z); y.cyl(.18 * s, .26 * s, .9 * s, 0x6b4a5e, 0, 0, 0, { rs: 9 }); for (let i = 0; i < 3; i++) y.add(new THREE.ConeGeometry((1.15 - i * .28) * s, 1.3 * s, 12), i % 2 ? 0x3aa578 : 0x2f8f6a, { p: [0, (1.2 + i * .8) * s, 0] }); solid(x, z, .7 * s, .7 * s); },
-    topiary(x, z) { y.at(x, 0, z); y.cyl(.36, .3, .5, 0xf5efe4, 0, 0, 0).ball(.55, .55, .55, 0x2f8f6a, 0, .95, 0, { ws: 12, hs: 9 }).ball(.38, .38, .38, 0x3aa578, 0, 1.65, 0, { ws: 12, hs: 9 }).ball(.24, .24, .24, 0x45b585, 0, 2.12, 0, { ws: 10, hs: 8 }); solid(x, z, .9, .9); },
+    bush(x, z, s = 1, c = 0x2f8f6a) { y.at(x, 0, z); for (let i = 0; i < 5; i++) { const a = i * 1.26; y.ball(.55 * s, .5 * s, .55 * s, i % 2 ? c : 0x3aa578, Math.cos(a) * .42 * s, .42 * s, Math.sin(a) * .42 * s, { ws: 10, hs: 8, sway: .35 }); } y.ball(.6 * s, .6 * s, .6 * s, 0x45b585, 0, .72 * s, 0, { ws: 10, hs: 8, sway: .35 }); for (let i = 0; i < 5; i++) y.ball(.07, .07, .07, 0xffb3d0, rnd(-.5, .5) * s, rnd(.8, 1.1) * s, rnd(.1, .5) * s, { ws: 6, hs: 5, sway: .35 }); solid(x, z, 1.3 * s, 1.1 * s); },
+    tree(x, z, s = 1) { y.at(x, 0, z); y.cyl(.2 * s, .3 * s, 1.4 * s, 0x6b4a5e, 0, 0, 0, { rs: 10 }); for (const [a, b, c, r] of [[0, 2, 0, 1.05], [.6, 1.7, .3, .75], [-.6, 1.8, .2, .8], [.1, 1.7, -.6, .75], [.1, 2.7, .1, .7]]) y.ball(r * s, r * .9 * s, r * s, b > 1.9 ? 0x45b585 : 0x2f8f6a, a * s, b * s, c * s, { ws: 12, hs: 9, sway: .35 }); solid(x, z, .7 * s, .7 * s); },
+    pine(x, z, s = 1) { y.at(x, 0, z); y.cyl(.18 * s, .26 * s, .9 * s, 0x6b4a5e, 0, 0, 0, { rs: 9 }); for (let i = 0; i < 3; i++) y.add(new THREE.ConeGeometry((1.15 - i * .28) * s, 1.3 * s, 12), i % 2 ? 0x3aa578 : 0x2f8f6a, { p: [0, (1.2 + i * .8) * s, 0], sway: .35 }); solid(x, z, .7 * s, .7 * s); },
+    topiary(x, z) { y.at(x, 0, z); y.cyl(.36, .3, .5, 0xf5efe4, 0, 0, 0).ball(.55, .55, .55, 0x2f8f6a, 0, .95, 0, { ws: 12, hs: 9, sway: .35 }).ball(.38, .38, .38, 0x3aa578, 0, 1.65, 0, { ws: 12, hs: 9, sway: .35 }).ball(.24, .24, .24, 0x45b585, 0, 2.12, 0, { ws: 10, hs: 8, sway: .35 }); solid(x, z, .9, .9); },
     lamp(x, z, c = [1, .78, .42]) { y.at(x, 0, z); y.cyl(.16, .2, .12, 0x3a3560, 0, 0, 0).cyl(.05, .05, 2.1, 0x3a3560, 0, .1, 0, { rs: 8 }).ball(.2, .2, .2, 0xffe9a0, 0, 2.3, 0, { glow: .95, ws: 12, hs: 9 }).cyl(.05, .24, .12, 0x3a3560, 0, 2.44, 0); solid(x, z, .35, .35); lamps.push({ x, z: z + .2, r: 3.4, c }); },
-    grass(n, z0 = 9.8) { y.at(0, 0, 0); for (let i = 0; i < n; i++) { const x = rnd(-16, 16), z = rnd(z0, 16); if (Math.abs(x - STASH.x) < 2 && Math.abs(z - STASH.z) < 2 && z0 > 0 || z0 < 0 && Math.hypot((x - 4.2) / 4.4, (z - 5.2) / 3) < 1 || solids.some(s => x > s.x0 - .2 && x < s.x1 + .2 && z > s.z0 - .2 && z < s.z1 + .2)) continue; if (i % 3) y.add(new THREE.ConeGeometry(.05, .3, 4), 0x3aa578, { p: [x, .13, z] }).add(new THREE.ConeGeometry(.05, .24, 4), 0x45b585, { p: [x + .1, .1, z + .05], r: [0, 0, -.3] }); else y.cyl(.02, .02, .25, 0x3aa578, x, 0, z, { rs: 5 }).ball(.09, .06, .09, [0xffd35c, 0xff9fc0, 0xffffff][i % 9 / 3 | 0], x, .27, z, { ws: 7, hs: 5 }); } },
+    grass(n, z0 = 9.8) { y.at(0, 0, 0); for (let i = 0; i < n; i++) { const x = rnd(-16, 16), z = rnd(z0, 16); if (Math.abs(x - STASH.x) < 2 && Math.abs(z - STASH.z) < 2 && z0 > 0 || z0 < 0 && Math.hypot((x - 4.2) / 4.4, (z - 5.2) / 3) < 1 || solids.some(s => x > s.x0 - .2 && x < s.x1 + .2 && z > s.z0 - .2 && z < s.z1 + .2)) continue; if (i % 3) y.add(new THREE.ConeGeometry(.05, .3, 4), 0x3aa578, { p: [x, .13, z], sway: 1 }).add(new THREE.ConeGeometry(.05, .24, 4), 0x45b585, { p: [x + .1, .1, z + .05], r: [0, 0, -.3], sway: 1 }); else y.cyl(.02, .02, .25, 0x3aa578, x, 0, z, { rs: 5, sway: 1 }).ball(.09, .06, .09, [0xffd35c, 0xff9fc0, 0xffffff][i % 9 / 3 | 0], x, .27, z, { ws: 7, hs: 5, sway: 1 }); } },
     stash() { // the getaway spot: trash cans
       const can = (x, z, c, lid) => { y.at(x, 0, z); y.cyl(.48, .4, 1.05, c, 0, 0, 0, { gloss: .25 }).torus(.46, .04, 0x6f7a9c, 0, .35, 0, { r: [Math.PI / 2, 0, 0] }).torus(.48, .04, 0x6f7a9c, 0, .75, 0, { r: [Math.PI / 2, 0, 0] }); if (lid) y.cyl(.2, .54, .14, 0x9aa6c8, 0, 1.05, 0, { gloss: .3 }).torus(.1, .03, 0x6f7a9c, 0, 1.2, 0); else y.cyl(.42, .42, .03, 0x2a2448, 0, 1.04, 0); solid(x, z, .95, .95); };
       can(STASH.x + 1.9, STASH.z - .7, 0x8793b8, 1); can(STASH.x + 2.1, STASH.z + .5, 0x7785ad, 0); y.at(STASH.x + .7, 0, STASH.z - 1.75); y.ball(.42, .36, .4, 0x3b3560, 0, .3, 0, { gloss: .5 }).cyl(.06, .12, .14, 0x3b3560, 0, .6, 0, { rs: 8 }).ball(.36, .3, .34, 0x4a4377, .65, .26, .15, { gloss: .5 }); solid(STASH.x + 1, STASH.z - 1.75, 1.3, .7);
@@ -87,14 +87,14 @@ const YARDS = {
     y.at(-1.6, 0, 8.05); y.box(4.4, .9, .16, 0xff5c4a, 0, 2.1, .1, { rad: .07 }); for (let i = 0; i < 7; i++) y.box(.34, .46, .1, [0xffffff, 0xffe25c][i % 2], -1.5 + i * .5, 2.32, .2, { rad: .08, glow: .9 });
   },
   pool(y) {
-    const k = kit(y); k.hedge(); k.stash(); y.at(-8, 0, 11.4); y.box(8.2, .16, 4.2, 0xfff1dc, 0, 0, 0, { rad: .07 }).box(7.4, .05, 3.4, 0x4fd6f0, 0, .14, 0, { rad: .02, glow: .55, gloss: .8 }); for (let i = 0; i < 9; i++) y.box(rnd(.5, 1.3), .02, .05, 0xc6f7ff, rnd(-3, 3), .185, rnd(-1.4, 1.4), { rad: 0, glow: .8 }); solid(-8, 11.4, 7.8, 3.8);
+    const k = kit(y); k.hedge(); k.stash(); y.at(-8, 0, 11.4); y.box(8.2, .16, 4.2, 0xfff1dc, 0, 0, 0, { rad: .07 }).box(7.4, .05, 3.4, 0x35b8e0, 0, .14, 0, { rad: .02, glow: .5, water: 1 }); for (let i = 0; i < 9; i++) y.box(rnd(.5, 1.3), .02, .05, 0xc6f7ff, rnd(-3, 3), .185, rnd(-1.4, 1.4), { rad: 0, glow: .8 }); solid(-8, 11.4, 7.8, 3.8);
     y.torus(.55, .2, 0xff8fc0, 1.6, .28, .4, { r: [Math.PI / 2, 0, 0] }).cap(.12, .5, 0xff8fc0, 1.6, .75, .95, { r: [.2, 0, 0] }).ball(.2, .17, .22, 0xff8fc0, 1.6, 1.12, 1.05, { ws: 12, hs: 9 }).ball(.07, .06, .14, 0x2a2440, 1.6, 1.08, 1.27, { ws: 8, hs: 6 });
     for (const x of [-11, -8.4]) { y.at(x, 0, 14.5, 0); y.box(.9, .12, 1.7, 0xffffff, 0, .3, 0, { rad: .05 }).box(.9, .12, .8, 0xffffff, 0, .55, -.95, { rad: .05, r: [.8, 0, 0] }).box(.8, .06, 1.6, 0xff9fc0, 0, .42, 0, { rad: .03 }); solid(x, 14.5, 1, 1.9); }
     for (const [x, z] of [[-14.8, 9.6], [-3.2, 9.4], [3.2, 9.4], [-14.9, 13.6], [14.9, 8.6]]) { y.at(x, 0, z); F.palm(y); solid(x, z, .8, .8); } for (const a of [[-15.2, -4], [15.2, -4], [15.2, 3]]) k.topiary(...a); for (const a of [[-8, -11.6, .8], [3, -11.7, .7], [10, -11.7, .8]]) k.bush(...a); k.grass(46, 9);
   },
   plaza(y) {
     const k = kit(y); k.rail(); k.stash(); for (const x of [-3.2, 3.2]) { y.at(x, 0, 9.5); y.box(1.2, .3, 1.2, 0xf5efe4, 0, 0, 0, { rad: .04 }).cyl(.34, .4, 2.6, 0xf5efe4, 0, .28, 0, { rs: 14 }).box(1.1, .22, 1.1, 0xf5efe4, 0, 2.8, 0, { rad: .04 }); solid(x, 9.5, 1.1, 1.1); }
-    y.at(-9.4, 0, 12.4); y.cyl(2.2, 2.3, .5, 0xe6dcc8, 0, 0, 0, { rs: 34 }).cyl(1.95, 1.95, .06, 0x5fd0f0, 0, .45, 0, { rs: 34, glow: .4, gloss: .8 }).cyl(.3, .4, 1, 0xe6dcc8, 0, .4, 0).cyl(.9, .3, .25, 0xe6dcc8, 0, 1.3, 0, { rs: 24 }).cyl(.8, .8, .05, 0x8fe6ff, 0, 1.52, 0, { rs: 24, glow: .5 }).ball(.22, .4, .22, 0xdff8ff, 0, 1.8, 0, { glow: .6, ws: 10, hs: 8 }); solid(-9.4, 12.4, 4.2, 4.2);
+    y.at(-9.4, 0, 12.4); y.cyl(2.2, 2.3, .5, 0xe6dcc8, 0, 0, 0, { rs: 34 }).cyl(1.95, 1.95, .06, 0x45bce6, 0, .45, 0, { rs: 34, glow: .4, water: 1 }).cyl(.3, .4, 1, 0xe6dcc8, 0, .4, 0).cyl(.9, .3, .25, 0xe6dcc8, 0, 1.3, 0, { rs: 24 }).cyl(.8, .8, .05, 0x8fe6ff, 0, 1.52, 0, { rs: 24, glow: .5 }).ball(.22, .4, .22, 0xdff8ff, 0, 1.8, 0, { glow: .6, ws: 10, hs: 8 }); solid(-9.4, 12.4, 4.2, 4.2);
     for (const a of [[-5.2, 9.8], [5.6, 9.6], [-14.6, 9.4]]) k.lamp(...a); y.at(2.2, 0, 14.6, Math.PI); F.bench(y); solid(2.2, 14.6, 2, .7); y.at(-2.6, 0, 14.6, Math.PI); F.bench(y); solid(-2.6, 14.6, 2, .7); for (const a of [[-15.4, 0], [15.4, 0], [-15.4, -6], [15.4, -6]]) k.topiary(...a);
   },
   castle(y) {
@@ -109,11 +109,16 @@ const YARDS = {
 /* ---------- the floor is one big painted picture ---------- */
 const GROUND = { garden: '#3a8f74', parking: '#5a5f86', pool: '#4aa27a', plaza: '#a79cb8', castle: '#3f8a6c', forest: '#2f7f66' };
 function paintGround(D, doors) {
-  const W = 2048, S = W / LM.w, HH = Math.round(LM.h * S), c = document.createElement('canvas'); c.width = W; c.height = HH; const base = GROUND[D.yard], green = !/parking|plaza/.test(D.yard);
+  const W = quality.value ? 2048 : 1440, S = W / LM.w, HH = Math.round(LM.h * S), c = document.createElement('canvas'); c.width = W; c.height = HH; const base = GROUND[D.yard], green = !/parking|plaza/.test(D.yard);
   const x = c.getContext('2d'); x.scale(S, S); x.translate(-LM.x0, -LM.z0);
   const R = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
   R(base, LM.x0, LM.z0, LM.w, LM.h);
   for (let i = 0; i < 1500; i++) { x.fillStyle = green ? (i % 2 ? 'rgba(80,175,130,.16)' : 'rgba(20,70,80,.13)') : (i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(30,20,60,.06)'); x.beginPath(); x.ellipse(rnd(-18, 18), rnd(-14, 18), rnd(.1, .4), rnd(.05, .16), 0, 0, 7); x.fill(); }
+  if (green) { // mown stripes, tufts of grass, daisies and clover: painted, so they cost nothing
+    for (let a = -18, i = 0; a < 18; a += 1.6, i++) { x.fillStyle = i % 2 ? 'rgba(170,255,190,.055)' : 'rgba(8,40,60,.055)'; x.beginPath(); x.moveTo(a, -14); x.lineTo(a + 1.6, -14); x.lineTo(a + 3.4, 18); x.lineTo(a + 1.8, 18); x.fill(); }
+    x.lineCap = 'round'; for (let i = 0; i < 1100; i++) { const a = rnd(-18, 18), b = rnd(-14, 18), k = rnd(.7, 1.3); x.lineWidth = .035; x.strokeStyle = i % 3 ? 'rgba(130,225,165,.42)' : 'rgba(12,62,68,.4)'; x.beginPath(); for (const q of [-.09, 0, .09]) { x.moveTo(a + q * .5, b); x.lineTo(a + q * k, b - (.2 - Math.abs(q)) * k); } x.stroke(); }
+    for (let i = 0; i < 60; i++) { const ca = rnd(-17, 17), cb = rnd(-13, 17), c = ['#ffffff', '#ffd9ea', '#fff1a8', '#d9d4ff'][i % 4]; for (let k = 0; k < 5; k++) { const a = ca + rnd(-.8, .8), b = cb + rnd(-.6, .6); x.fillStyle = 'rgba(10,50,60,.3)'; x.beginPath(); x.arc(a + .03, b + .05, .085, 0, 7); x.fill(); x.fillStyle = c; for (let p = 0; p < 5; p++) { x.beginPath(); x.arc(a + Math.cos(p * 1.257) * .055, b + Math.sin(p * 1.257) * .055, .042, 0, 7); x.fill(); } x.fillStyle = '#ffb81f'; x.beginPath(); x.arc(a, b, .036, 0, 7); x.fill(); } }
+  } else { for (let i = 0; i < 26; i++) { let a = rnd(-17, 17), b = rnd(9, 17); x.strokeStyle = 'rgba(25,20,60,.28)'; x.lineWidth = .03; x.beginPath(); x.moveTo(a, b); for (let k = 0; k < 4; k++) { a += rnd(-.4, .4); b += rnd(-.1, .4); x.lineTo(a, b); } x.stroke(); } for (let i = 0; i < 40; i++) { x.fillStyle = ['#d8a85a', '#c98a4a', '#7fb27a'][i % 3]; x.save(); x.translate(rnd(-17, 17), rnd(8.6, 17)); x.rotate(rnd(3)); x.beginPath(); x.ellipse(0, 0, .12, .055, 0, 0, 7); x.fill(); x.restore(); } }
   // paths from the doors
   const stone = (a, b, col = '#9aa3c4') => { x.fillStyle = 'rgba(15,40,60,.35)'; x.beginPath(); x.ellipse(a + .05, b + .09, .5, .36, 0, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.ellipse(a, b, .48, .34, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.ellipse(a - .06, b - .06, .34, .2, 0, 0, 7); x.fill(); };
   if (D.yard === 'garden') { for (let i = 0; i < 7; i++) stone(-5.2 + Math.sin(i) * .25, 9.1 + i * 1.1); for (let i = 0; i < 4; i++) stone(6.7 + i * .55, 9 + i * .9); }
@@ -146,11 +151,9 @@ function paintGround(D, doors) {
   x.globalAlpha = 1; x.shadowBlur = 0;
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const geo = new THREE.PlaneGeometry(LM.w, LM.h).rotateX(-Math.PI / 2).translate(LM.x0 + LM.w / 2, 0, LM.z0 + LM.h / 2);
-  geo.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(8), 2));
-  const mat = makeToon({ map: t, vertexColors: false }); mat.customProgramCacheKey = () => 'ground';
-  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2).translate(0, -.05, 0), new THREE.MeshLambertMaterial({ color: base }));
-  const grp = new THREE.Group(); grp.add(m, far); grp.userData = { tex: t, mat }; return grp;
+  const mat = makeToon({ GROUND: 1 }, t), m = new THREE.Mesh(geo, mat);
+  const f = new Geo(1); f.add(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2), base, { p: [0, -.05, 0] }); const far = new THREE.Mesh(f.geometry(), toon);
+  m.renderOrder = 1; far.renderOrder = 2; const grp = new THREE.Group(); grp.add(m, far); grp.userData = { tex: t, mat }; return grp;
 }
 
 /* ---------- collisions ---------- */

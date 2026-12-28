@@ -37,10 +37,10 @@ export class Raccoon {
     }, 0, .34, .04);
     // eyes sit in groups so they can blink, widen and look around
     this.eyes = [-1, 1].map(s => {
-      const e = grp(this.head, s * .155, .325, .335), g = G(); g.ball(.085, .1, .05, 0xffffff, 0, 0, 0, { glow: .55, ws: 16, hs: 12 }); const w = g.mesh(); w.castShadow = false; e.add(w);
-      const g2 = G(); g2.ball(.048, .06, .03, INK, 0, 0, 0, { ws: 14, hs: 10 }).ball(.018, .02, .012, 0xffffff, .016, .024, .025, { glow: 1, ws: 8, hs: 6 }); const p = g2.mesh(); p.castShadow = false; p.position.z = .037; e.add(p); e.rotation.y = s * .3; e.pupil = p; return e;
+      const e = grp(this.head, s * .155, .325, .335), g = G(); g.ball(.085, .1, .05, 0xffffff, 0, 0, 0, { glow: .55, ws: 16, hs: 12 }); const w = g.mesh(); w.layers.disable(1); e.add(w);
+      const g2 = G(); g2.ball(.048, .06, .03, INK, 0, 0, 0, { ws: 14, hs: 10 }).ball(.018, .02, .012, 0xffffff, .016, .024, .025, { glow: 1, ws: 8, hs: 6 }); const p = g2.mesh(); p.layers.disable(1); p.position.z = .037; e.add(p); e.rotation.y = s * .3; e.pupil = p; return e;
     });
-    this.brows = [-1, 1].map(s => { const q = grp(this.head, s * .16, .46, .35), g = G(); g.cap(.018, .09, 0x4a4462, 0, 0, 0, { r: [0, 0, Math.PI / 2] }); const m = g.mesh(); m.castShadow = false; q.add(m); return q; });
+    this.brows = [-1, 1].map(s => { const q = grp(this.head, s * .16, .46, .35), g = G(); g.cap(.018, .09, 0x4a4462, 0, 0, 0, { r: [0, 0, Math.PI / 2] }); const m = g.mesh(); m.layers.disable(1); q.add(m); return q; });
     const arm = s => part(b, g => g.cap(.07, .2, FUR2, 0, -.12, 0).ball(.085, .085, .095, MASK, 0, -.27, .02).ball(.03, .03, .05, MASK, s * -.05, -.3, .08, { ws: 8, hs: 6 }), s * .27, .3, .06);
     this.armL = arm(-1); this.armR = arm(1);
     const leg = s => part(r, g => g.cap(.09, .12, FUR2, 0, -.08, 0).ball(.105, .07, .16, MASK, 0, -.25, .06), s * .14, .33, 0);
@@ -149,8 +149,8 @@ export class Owner {
       if (K.hat === 'bear') g.ball(.31, .4, .3, K.cap, 0, .6, -.02, { ws: 20, hs: 14 }).torus(.3, .02, 0xffd35c, 0, .12, .04, { r: [.3, 0, 0], ts: 24 });
     }, 0, .84, .02);
     this.capTip = K.hat === 'cap' ? part(this.head, g => g.add(new THREE.ConeGeometry(.15, .42, 14), K.cap, { p: [0, .17, 0] }).ball(.09, .09, .09, 0xffffff, 0, .4, 0), 0, .6, 0) : new THREE.Group(); this.capTip.rotation.z = -1;
-    this.eyes = [-1, 1].map(s => { const e = grp(this.head, s * .11, .26, .265), g = G(); g.ball(.06, .07, .03, 0xffffff, 0, 0, 0, { glow: .5 }).ball(.03, .038, .02, INK, 0, 0, .025, { ws: 10, hs: 8 }); const m = g.mesh(); m.castShadow = false; e.add(m); return e; });
-    this.lids = [-1, 1].map(s => { const g = G(); g.torus(.05, .013, INK, s * .11, .27, .285, { arc: Math.PI, r: [0, 0, Math.PI], ts: 10 }); const m = g.mesh(); m.castShadow = false; this.head.add(m); return m; });
+    this.eyes = [-1, 1].map(s => { const e = grp(this.head, s * .11, .26, .265), g = G(); g.ball(.06, .07, .03, 0xffffff, 0, 0, 0, { glow: .5 }).ball(.03, .038, .02, INK, 0, 0, .025, { ws: 10, hs: 8 }); const m = g.mesh(); m.layers.disable(1); e.add(m); return e; });
+    this.lids = [-1, 1].map(s => { const g = G(); g.torus(.05, .013, INK, s * .11, .27, .285, { arc: Math.PI, r: [0, 0, Math.PI], ts: 10 }); const m = g.mesh(); m.layers.disable(1); this.head.add(m); return m; });
     this.brows = [-1, 1].map(s => { const q = grp(this.head, s * .12, .355, .285), g = G(); g.cap(.026, .1, K.mo || 0xc98a3c, 0, 0, 0, { r: [0, 0, Math.PI / 2] }); q.add(g.mesh()); return q; });
     const arm = s => part(b, g => g.cap(.105, .3, A, 0, -.18, 0, { paint: stripes }).ball(.095, .1, .095, SK, 0, -.42, 0), s * .4, .62, 0); this.armL = arm(-1); this.armR = arm(1);
     this.torch = part(this.armR, g => g.cyl(.055, .055, .3, 0x3a3560, 0, -.46, .18, { c: 1, r: [Math.PI / 2, 0, 0] }).cyl(.1, .06, .12, 0xffd35c, 0, -.46, .38, { c: 1, r: [Math.PI / 2, 0, 0] }).cyl(.085, .085, .02, 0xfff7cf, 0, -.46, .45, { c: 1, r: [Math.PI / 2, 0, 0], glow: 1 }));

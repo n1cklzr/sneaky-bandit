@@ -13,7 +13,7 @@ export class Foes {
   constructor(G) { this.G = G; this.dogs = []; this.men = []; this.cams = []; this.lasers = []; this.vac = null; this.pool = {}; }
   model(key, make) { const m = this.pool[key] || (this.pool[key] = make()); (m.root || m).visible = true; return m; }
   show(root) { if (root.parent !== this.G.scene) this.G.scene.add(root); root.visible = true; }
-  clear() { for (const k of Object.values(this.pool)) { (k.root || k).visible = false; if (k.blanket) k.blanket.visible = false; } for (const c of this.cams) this.G.scene.remove(c.mesh); for (const l of this.lasers) this.G.scene.remove(l.mesh); this.dogs = []; this.men = []; this.cams = []; this.lasers = []; this.vac = null; }
+  clear() { for (const k of Object.values(this.pool)) { (k.root || k).visible = false; if (k.blanket) k.blanket.visible = false; } for (const c of [...this.cams, ...this.lasers]) { this.G.scene.remove(c.mesh); c.mesh.traverse(o => { o.geometry?.dispose(); if (o.material?.isMeshBasicMaterial) o.material.dispose(); }); } this.dogs = []; this.men = []; this.cams = []; this.lasers = []; this.vac = null; }
 
   setup(l, first) { // who is here tonight?
     this.clear(); const D = MAP.def, look = l.place; let used = [];

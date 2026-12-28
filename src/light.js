@@ -66,8 +66,7 @@ export class Lights {
       for (let i = 0; i < RAYS; i++) { const a = t.a - w + 2 * w * i / (RAYS - 1), dx = Math.sin(a), dz = Math.cos(a), d = ray(t.x, t.z, dx, dz, t.len) + .25; p[(i + 1) * 3] = t.x + dx * d; p[(i + 1) * 3 + 1] = -(t.z + dz * d); }
       f.m.geometry.attributes.position.needsUpdate = true;
     });
-    const cs = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false;
-    this.r.setRenderTarget(this.rt); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.shadowMap.autoUpdate = cs;
+    this.r.setRenderTarget(this.rt); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null);
   }
   setStash(x, z) { this.stash.position.set(x, -z, 0); }
 }
