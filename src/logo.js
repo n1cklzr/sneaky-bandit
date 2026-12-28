@@ -1,22 +1,29 @@
-// The logo: a sneaky raccoon peeking over its own wobbly name.
-export const FACE = `<svg class="face" viewBox="0 0 240 170"><g stroke="#1b1530" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
-<path d="M42 66C22 40 24 14 40 9c16-4 38 10 46 26z" fill="#747c96"/><path d="M198 66c20-26 18-52 2-57-16-4-38 10-46 26z" fill="#747c96"/>
-<path d="M46 50c-9-14-8-24-3-27 7-3 20 5 26 14z" fill="#f2a9b6" stroke="none"/><path d="M194 50c9-14 8-24 3-27-7-3-20 5-26 14z" fill="#f2a9b6" stroke="none"/>
-<path d="M120 22c46 0 82 24 88 66l16 17-18 3 8 17-19-2c-14 22-42 34-75 34s-61-12-75-34l-19 2 8-17-18-3 16-17C38 46 74 22 120 22z" fill="#98a1ba"/></g>
-<path d="M120 26c10 0 14 3 14 3l-6 47h-16l-6-47s4-3 14-3z" fill="#6d7590"/>
-<path d="M37 98c6-26 28-40 50-38 14 1 23 9 26 20l7 26-50 18c-18-2-30-12-33-26zM203 98c-6-26-28-40-50-38-14 1-23 9-26 20l-7 26 50 18c18-2 30-12 33-26z" fill="#fff6e6"/>
-<path d="M42 100c6-20 26-30 45-27 14 2 22 12 25 24l3 13-33 16c-20 2-37-8-40-26zM198 100c-6-20-26-30-45-27-14 2-22 12-25 24l-3 13 33 16c20 2 37-8 40-26z" fill="#2c2740"/>
-<ellipse cx="120" cy="128" rx="37" ry="27" fill="#fff6e6"/>
-<g><circle cx="85" cy="97" r="19" fill="#fff"/><circle cx="155" cy="97" r="19" fill="#fff"/><circle cx="92" cy="100" r="11" fill="#1b1530"/><circle cx="162" cy="100" r="11" fill="#1b1530"/><circle cx="96" cy="95" r="4" fill="#fff"/><circle cx="166" cy="95" r="4" fill="#fff"/><path d="M62 88c8-13 34-14 44 1l-3-20-36 1zM178 88c-8-13-34-14-44 1l3-20 36 1z" fill="#2c2740"/></g>
-<path d="M107 112c4-6 22-6 26 0 2 6-7 14-13 14s-15-8-13-14z" fill="#1b1530"/><ellipse cx="116" cy="114" rx="4" ry="2.500" fill="#fff"/>
-<path d="M120 126v7M99 134c5 10 17 10 21 0 5 11 21 9 26-5" fill="none" stroke="#1b1530" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M130 139l5 8 5-9z" fill="#fff" stroke="#1b1530" stroke-width="3" stroke-linejoin="round"/></svg>`;
-export const PAW = `<svg class="paw" viewBox="0 0 60 50"><path d="M6 44C2 24 12 8 30 8s28 16 24 36c-2 5-10 5-12 0-2 6-10 6-12 0-2 6-10 6-12 0-2 5-10 5-12 0z" fill="#2c2740" stroke="#1b1530" stroke-width="5" stroke-linejoin="round"/><path d="M18 22c6-6 18-6 24 0" stroke="#5a5378" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
-const row = (w, c, t) => ['s', 'f'].map(k => `<span class="${k}">` + letters(w, c, t) + '</span>').join(''); // outline layer below, colours on top
-const letters = (w, c, t) => [...w].map((l, i) => `<b style="--c:${c[i % c.length]};--r:${t[i % t.length][0]}deg;--y:${t[i % t.length][1]}em;--d:${i * .09}s">${l}</b>`).join('');
-export const LOGO = `<div class="logo">${FACE}<div class="l1">${PAW}${row('RACCOON', ['#fff6e6'], [[-5, .05], [-2, 0], [1, -.03], [-1, -.04], [2, -.03], [3, 0], [6, .05]])}${PAW}</div><div class="l2">${row('OVERLOAD', ['#ffd35c', '#ff7d5c', '#6fd6ff', '#8df0a4', '#ff9fd0', '#ffd35c', '#ff7d5c', '#6fd6ff'], [[-7, .05], [6, -.04], [-4, .04], [7, 0], [-6, -.05], [4, .05], [-5, -.02], [9, .06]])}</div></div>`;
-export const LOGO_CSS = `.logo{position:relative;display:inline-block;text-align:center;font:400 1em/1 'Lilita One',sans-serif;letter-spacing:0;filter:drop-shadow(0 .09em 0 rgba(12,8,36,.55))}
-.logo .face{display:block;width:2.15em;height:1.52em;margin:0 auto -.42em;transform-origin:50% 100%;animation:peek 4.5s infinite}
-.logo .l1,.logo .l2{position:relative;display:flex;justify-content:center;white-space:nowrap}.logo span.s{position:absolute;inset:0}.logo span.f{position:relative}.logo .s b{-webkit-text-stroke:.19em #1b1530;text-shadow:0 .055em 0 #1b1530;color:#1b1530}.logo .l1{font-size:1em}.logo .l2{font-size:1.02em;margin-top:-.1em}
-.logo b{font-weight:400;display:inline-block;color:var(--c);transform:translateY(var(--y)) rotate(var(--r));margin:0 .012em;animation:sway 2.6s calc(var(--d)*-3) infinite ease-in-out}
-.logo .paw{position:absolute;width:.5em;height:.42em;top:-.13em;z-index:2;left:22%}.logo .paw:last-child{left:auto;right:22%}
-@keyframes sway{50%{transform:translateY(calc(var(--y) - .03em)) rotate(calc(var(--r)*-.35))}}@keyframes peek{0%,60%,100%{transform:none}70%{transform:translateY(.12em) rotate(-2deg)}85%{transform:translateY(-.03em) rotate(3deg)}}`;
+// The logo: the raccoon from the icon (brand/icon.svg) with its wobbly loot, next to the name.
+// No gradients or ids in here on purpose: the logo is on the page twice (loading screen and menu).
+const HEAD = 'M256 204c106 0 184 52 198 142l34 36-38 8 16 36-42-4c-32 50-94 74-168 74s-136-24-168-74l-42 4 16-36-38-8 34-36C72 256 150 204 256 204z', EAR = ['M112 296C64 246 62 190 92 178c34-12 84 18 104 54z', 'M400 296c48-50 50-106 20-118-34-12-84 18-104 54z'];
+const TOAST = 'M284 136V84c-6-3-9-8-9-14 0-15 16-24 38-24s38 9 38 24c0 6-3 11-9 14v52z', DUCK = 'M196 78c-10 34 18 52 60 52s74-18 72-50c-20 10-34 4-38-6-6-4-6-8-2-14 8-34-26-52-52-40-24 11-26 36-16 50-8 6-16 6-24 8z', BEAK = 'M210 34c-24-8-46 0-52 16 14 16 36 18 54 8z', DT = 'translate(-24 12) rotate(5 262 80) translate(262 80) scale(.96) translate(-262 -80)';
+const RIM = '#7a48e8', INK = '#1b1530';
+export const FACE = `<svg class="face" viewBox="-10 -12 532 520"><g stroke-linejoin="round" stroke-linecap="round">
+<g stroke="${RIM}" stroke-width="48" fill="${RIM}"><circle cx="256" cy="232" r="178"/><path d="${HEAD}${EAR[0]}${EAR[1]}"/><g class="pile"><path transform="rotate(-7 256 190)" d="${TOAST}"/><path transform="${DT}" d="${DUCK}${BEAK}"/></g></g>
+<g stroke="${INK}" stroke-width="15"><circle cx="256" cy="232" r="178" fill="#ffd75c"/><g fill="#f5b52e" stroke="none" opacity=".6"><circle cx="142" cy="164" r="17"/><circle cx="388" cy="172" r="12"/></g>
+<g class="pile"><g transform="rotate(-7 256 190)"><path d="${TOAST}" fill="#f0b46a" stroke-width="13"/><rect x="168" y="112" width="176" height="122" rx="34" fill="#ff5a4a"/><path d="M190 146c0-10 6-16 16-16h60" fill="none" stroke="#ffa79a" stroke-width="13"/><path d="M344 158h26" stroke-width="18"/><circle cx="312" cy="176" r="10" fill="#fff" stroke-width="9"/></g>
+<g transform="${DT}"><path d="${DUCK}" fill="#ffd21f"/><path d="${BEAK}" fill="#ff8a2a" stroke-width="13"/><circle cx="238" cy="40" r="7.500" fill="${INK}" stroke="none"/><path d="M256 92c10 14 32 14 42 0" fill="none" stroke="#e8a413" stroke-width="10"/></g></g>
+<path d="${EAR[0]}" fill="#747c96"/><path d="${EAR[1]}" fill="#747c96"/><path d="M118 262c-22-28-22-50-10-56 16-6 40 12 54 30zM394 262c22-28 22-50 10-56-16-6-40 12-54 30z" fill="#ff9fb4" stroke="none"/><path d="${HEAD}" fill="#a3acc7"/></g></g>
+<path d="M256 212c20 0 34 6 34 6l-14 100h-40l-14-100s14-6 34-6z" fill="#69718c"/>
+<path d="M70 366c10-62 62-98 116-92 34 4 54 24 60 50l12 56-108 42c-44-4-74-26-80-56zM442 366c-10-62-62-98-116-92-34 4-54 24-60 50l-12 56 108 42c44-4 74-26 80-56z" fill="#fff6e6"/>
+<path d="M82 370c12-50 58-76 102-70 32 4 50 26 56 54l8 32-74 38c-46 4-86-14-92-54zM430 370c-12-50-58-76-102-70-32 4-50 26-56 54l-8 32 74 38c46 4 86-14 92-54z" fill="#2c2740"/><ellipse cx="256" cy="432" rx="84" ry="58" fill="#fff6e6"/>
+<circle cx="174" cy="358" r="43" fill="#fff"/><circle cx="186" cy="346" r="26" fill="${INK}"/><circle cx="196" cy="335" r="10" fill="#fff"/><circle cx="177" cy="358" r="5" fill="#fff"/><path d="M300 368c18-34 60-34 78 0" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round"/>
+<path d="M214 454c10 40 78 44 98-14-26 18-68 24-98 14z" fill="#d8385c" stroke="${INK}" stroke-width="12" stroke-linejoin="round"/><path d="M280 456l9 20 13-26z" fill="#fff" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/><path d="M256 432v18" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><ellipse cx="256" cy="410" rx="34" ry="25" fill="${INK}"/><ellipse cx="246" cy="401" rx="11" ry="6.500" fill="#fff" opacity=".85"/></svg>`;
+const row = (w, c, t) => ['o', 's', 'f'].map(k => `<span class="${k}">` + letters(w, c, t) + '</span>').join(''); // purple rim, dark outline, colours on top
+const letters = (w, c, t) => [...w].map((l, i) => { const [a, b] = c[i % c.length], [r, y] = t[i % t.length]; return `<b style="--a:${a};--c:${b};--r:${r}deg;--y:${y}em">${l}</b>`; }).join('');
+const Y = ['#ffe75e', '#ffc21f'], O = ['#ffb04a', '#ff7f2a'], R = ['#ff8272', '#ff4d3d'], V = ['#d3b3ff', '#a470ff'], P = ['#ffc0d0', '#ff86a6'];
+export const LOGO = `<div class="logo">${FACE}<div class="l1">${row('RACCOON', [['#ffffff', '#ffeccb']], [[-5, .05], [-2, 0], [1, -.03], [-1, -.04], [2, -.03], [3, 0], [6, .05]])}</div><div class="l2">${row('OVERLOAD', [Y, R, V, O, P, Y, R, V], [[-7, .05], [6, -.04], [-4, .04], [7, 0], [-6, -.05], [4, .05], [-5, -.02], [9, .06]])}</div></div>`;
+export const LOGO_CSS = `.logo{position:relative;isolation:isolate;display:inline-block;padding:1.12em 2.72em 0 0;text-align:center;font:400 1em/1 'Lilita One',sans-serif;letter-spacing:0}
+.logo .face{position:absolute;right:0;bottom:-.02em;width:3.1em;height:3.03em;transform-origin:50% 100%;animation:peek 4.5s infinite;overflow:visible}
+.logo .l1,.logo .l2{position:relative;display:flex;justify-content:center;white-space:nowrap}.logo .o,.logo .s{position:absolute;inset:0}.logo .f{position:relative}.logo .l2{font-size:1.02em;margin-top:-.1em}
+.logo b{font-weight:400;display:inline-block;color:var(--c);transform:translateY(var(--y)) rotate(var(--r));margin:0 .012em}
+.logo .s b{-webkit-text-stroke:.19em ${INK};color:${INK}}.logo .o{z-index:-1}.logo .o b{-webkit-text-stroke:.33em ${RIM};color:${RIM};text-shadow:0 .08em 0 rgba(12,8,36,.6)}
+@supports (-webkit-background-clip:text){.logo .f b{background:linear-gradient(var(--a) 30%,var(--c) 75%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}}
+.logo::before{content:'';position:absolute;z-index:-1;left:.5em;right:3em;bottom:.6em;height:.7em;background:${RIM}} /* no gaps between the two words */
+.logo .pile{transform-origin:256px 214px;animation:pile 2.4s infinite ease-in-out}
+@keyframes pile{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(3deg)}}@keyframes peek{0%,60%,100%{transform:none}70%{transform:translateY(.1em) rotate(-2deg)}85%{transform:rotate(3deg)}}`;
