@@ -8,6 +8,7 @@ const call = f => { if (!sdk) return; try { const r = f(sdk); if (r && r.catch) 
 
 export const Platform = {
   touch: null, // true = phone or tablet, false = computer, null = the website does not say
+  get noChat() { return !!call(s => s.game.settings.disableChat); }, // the website can switch chats off
   get muted() { return siteMute || adOn; }, // stronger than the player's own sound button
 
   async init() {

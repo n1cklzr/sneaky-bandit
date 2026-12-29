@@ -6,6 +6,7 @@ import { Net, SEATS } from './net.js';
 import { Raccoon } from './folk.js';
 import { Tower } from './tower.js';
 import { HATS, hatMesh } from './hats.js';
+import { clean } from './chat.js';
 import { LOOT } from './loot.js';
 import { PLACES, rumble } from './levels.js';
 import { STASH, START, slots, collide } from './level.js';
@@ -67,6 +68,10 @@ export class Party {
   add(c) { const [id, seat, name, hat, gold, score, wins, bot] = c, m = new Mate(this.g, { id: String(id), seat: clamp(seat | 0, 0, SEATS - 1), name: nick(name), hat: HATS[hat] ? hat : '', gold: !!gold, score: num(score, 0, MAXV), wins: num(wins, 0, CUP), bot: !!bot }); this.mates.set(m.id, m); return m; }
   left(id) { const m = this.mates.get(id); if (!m) return; m.gone(); this.mates.delete(id); if (this.host) { this.net.all({ k: 'bye', id }); Sound.play('no', .6); } if (!m.bot) this.g.say(`${m.name} left`, 2); this.show(); this.board(); }
 
+  /* ---------- chat ---------- */
+  say(t) { t = clean(t); if (!t || this.phase !== 'play') return; const now = performance.now(); if (now - (this.saidAt || -9e3) < 700) return; this.saidAt = now; this.heard(this.me, t); this.host ? this.net.all({ k: 'chat', who: this.me.id, t }) : this.net.send('host', { k: 'chat', t }); }
+  heard(m, t) { t = clean(t); if (t) this.ui.chat(m === this.me ? 'You' : m.name, COLORS[m.seat][0], t, m === this.me); }
+
   /* ---------- messages ---------- */
   msg(id, d) { if (this.queue && d.k !== 's') { if (this.queue.length < 400) this.queue.push([id, d]); return; } this.host ? this.fromMate(id, d) : this.fromHost(d); }
   fromMate(id, d) {
@@ -78,6 +83,7 @@ export class Party {
     if (!m) return; if (d.k === 'p') { if (d.q > (m.q || 0)) { m.q = d.q; m.put(d.p); } return; } if (this.phase !== 'play') return;
     if (d.k === 'take') { const l = S.loot.find(q => q.id === d.id); if (l && !m.P.out && Math.hypot(l.x - m.to.x, l.z - m.to.z) < 4.5) this.give(m, l); }
     else if (d.k === 'drop') { this.fall(m, d.L); this.net.all({ k: 'drop', who: id, L: d.L }, 0, id); }
+    else if (d.k === 'chat') { const now = performance.now(), t = clean(d.t); if (!t || now - (m.saidAt || -9e3) < 500) return; m.saidAt = now; this.heard(m, t); this.net.all({ k: 'chat', who: id, t }, 0, id); }
     else if (d.k === 'bank') this.score(m, num(d.v, 0, 30000));
     else if (d.k === 'use') this.fun.use(m); else if (d.k === 'box') this.fun.open(m, d.id); else if (d.k === 'slip') this.fun.slipOn(d.id, m); else if (d.k === 'pig') this.fun.hitPig(m);
     else if (d.k === 'n') this.g.noise(num(d.n, 0, 60), num(d.x), num(d.z), { raw: d.r });
@@ -94,7 +100,7 @@ export class Party {
     else if (d.k === 'drop') { if (who && who !== this.me) this.fall(who, d.L); } else if (d.k === 'score') { if (who) this.scored(who, num(d.v, 0, MAXV), num(d.s, 0, MAXV)); }
     else if (d.k === 'plus') { if (who) this.plus(who, num(d.v, 0, MAXV), num(d.s, 0, MAXV), d.q); } else if (d.k === 'bx') this.fun.putBoxes(d.L); else if (d.k === 'bg') { if (who) this.fun.got(who, d.id, d.it); } else if (d.k === 'used') { if (who) this.fun.used(who, d.it, this.by(d.to)); } else if (d.k === 'peel') this.fun.putPeel(...d.p); else if (d.k === 'pz') this.fun.slipOn(d.id); else if (d.k === 'move') this.moved(d.L); else if (d.k === 'tp') this.fun.teleport(d.L); else if (d.k === 'sky') this.sky(d.L);
     else if (d.k === 'new') this.appear(d.L); else if (d.k === 'at') { const l = S.loot.find(q => q.id === d.id) || S.fall.find(q => q.id === d.id); if (l) { l.x = num(d.x); l.z = num(d.z); l.vx = l.vz = 0; l.mesh.position.x = l.x; l.mesh.position.z = l.z; } }
-    else if (d.k === 'me') this.happen(d.w, d.a || []); else if (d.k === 'e') this.hear(d.L); else if (d.k === 'end') this.finish(d.L);
+    else if (d.k === 'chat') { if (who && who !== this.me) this.heard(who, d.t); } else if (d.k === 'me') this.happen(d.w, d.a || []); else if (d.k === 'e') this.hear(d.L); else if (d.k === 'end') this.finish(d.L);
   }
 
   /* ---------- a round ---------- */

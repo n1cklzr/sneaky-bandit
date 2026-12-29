@@ -17,6 +17,7 @@ import { Platform } from './platform.js';
 import { UI } from './ui.js';
 import { RULES as K, GADGETS, SKILLS, DEN, NOUP, gadgetMax, stats, spent, skillState } from './config.js';
 import { PLACES, level, daily, endless, today, lootFor, tune, progress, nextLevel, pieces, allStars, STORY } from './levels.js';
+import { Chat } from './chat.js';
 import { HATS, hatMesh, leaf } from './hats.js';
 import { checkGoals } from './goals.js';
 
@@ -321,6 +322,7 @@ function loop(t) {
 /* ---------- start ---------- */
 input.onFirst = () => Sound.unlock(); addEventListener('touchend', () => Sound.unlock()); addEventListener('click', () => Sound.unlock());
 document.addEventListener('visibilitychange', () => { Sound.hidden(document.hidden); last = performance.now(); if (document.hidden && !team && S && S.mode === 'play' && S.t > 0) pause(true); });
+const chat = new Chat({ can: () => !!team && team.phase === 'play' && !ui.paused && !ui.sh, send: t => team && team.say(t), open: () => { input.keys.clear(); document.body.classList.toggle('nochat', Platform.noChat); } });
 const KEYS = { KeyQ: () => team ? team.fun && S.mode === 'play' && team.fun.press() : gadget('smoke'), KeyF: () => gadget('treat'), KeyP: () => pause(team ? !ui.paused : !paused), KeyE: () => { if (st.sk.dash) skill('dash'); else input.grabQ = .18; } }; for (const [id, s] of Object.entries(SKILLS)) if (s.key && !KEYS['Key' + s.key]) KEYS['Key' + s.key] = () => skill(id);
 addEventListener('keydown', e => { if (!e.repeat && !e.ctrlKey && !e.metaKey && S && KEYS[e.code]) KEYS[e.code](); });
 Platform.onMute(v => { Sound.mute(v || save.mute); ui.muted(v || save.mute); });
@@ -340,10 +342,10 @@ const pg = { scene, P, coon, tower, fx, foes, get S() { return S; }, get time() 
   over(win) { S.mode = 'rest'; S.endT = 0; if (tower.items.length) pg.emptied(); P.out = P.hid = P.slip = 0; arrow.visible = false; store(); ui.pause(false); Platform.gameplayStop(); if (win) { fx.confetti(P.x, 1.5, P.z); Platform.happy(); } } };
 async function partyOpen(code) { // code = join that party, nothing = start one
   if (team) partyClose(true); if (S.mode !== 'menu') { if (paused) pause(false); ui.hideResults(); menu(); } if (!save.nick) { save.nick = randomName(); store(); }
-  const t = team = new Party(pg, { name: save.nick, hat: save.hat, gold: !!save.sk.master }, { state: q => { if (team === q) { ui.party(q); if (q.net && q.phase !== 'busy') Platform.room(q.code, q.people < 4); } }, board: (L, tw) => ui.board(L, tw), left: why => { if (team === t) { partyClose(); ui.party(null, WHY[why] || WHY.offline); } } });
+  const t = team = new Party(pg, { name: save.nick, hat: save.hat, gold: !!save.sk.master }, { state: q => { if (team === q) { ui.party(q); document.body.classList.toggle('nochat', Platform.noChat); if (q.phase !== 'play') chat.clear(); if (q.net && q.phase !== 'busy') Platform.room(q.code, q.people < 4); } }, board: (L, tw) => ui.board(L, tw), chat: (n, c, t, me) => { chat.add(n, c, t); if (!me) Sound.play('tap', .8); }, left: why => { if (team === t) { partyClose(); ui.party(null, WHY[why] || WHY.offline); } } });
   ui.party(t); const n = await Platform.name(); if (team !== t) return; if (n) t.me.name = n; t.open(code);
 }
-function partyClose(quiet) { const t = team; if (!t) return; team = null; store(); if (t.net) t.close(); else t.tidy(); ringTo(); ui.item(null); ui.twist(null); Platform.room(null); ui.board(null); ui.tags([]); ui.pause(false); if (S.mode !== 'menu') menu(); else if (!quiet) ui.sheet(null); }
+function partyClose(quiet) { const t = team; if (!t) return; team = null; store(); if (t.net) t.close(); else t.tidy(); ringTo(); ui.item(null); ui.twist(null); chat.clear(); document.body.classList.remove('party'); Platform.room(null); ui.board(null); ui.tags([]); ui.pause(false); if (S.mode !== 'menu') menu(); else if (!quiet) ui.sheet(null); }
 // the host's game keeps running while the host looks at another tab
 try { new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)']))).onmessage = () => { if (!document.hidden || !team || !S || S.mode === 'menu' || hold) return; const t = performance.now(), d = Math.min(.1, (t - last) / 1000); if (d < .015) return; last = t; for (let i = 0, n = Math.ceil(d * 60); i < n; i++) step(d / n); }; } catch { /* then it waits */ }
 
@@ -352,7 +354,7 @@ ui.on = {
   set: (k, v) => settings(k, v), gfx: () => gfx, reset: () => { const keep = { set, mute: save.mute }; for (const k in save) delete save[k]; Object.assign(save, fresh(), keep); save.up = { ...NOUP }; store(); coon.goldTail(false); wear(''); clearLoot(); ui.shut(); if (paused) pause(false); place('cottage'); newRound(level(0)); },
   again: () => between(() => leave(() => begin(S.l.id))), next: () => between(() => { const n = S.next ?? S.l.id; leave(k => k === 'p4' ? menu() : begin(n)); }), play: id => { begin(id); Sound.play('win', .25); },
   party: code => partyOpen(cleanCode(code)), partyStart: () => team && team.start(), partyBot: id => team && (id ? team.dropBot(id) : team.addBot()), useItem: () => KEYS.KeyQ(), partyClose: () => partyClose(), partyLink: () => team ? Platform.link(team.code) : '', nick: () => { save.nick = randomName(); store(); return save.nick; },
-  menu: () => { if (team) return partyClose(); if (paused) { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } } leave(menu); }, pause: v => pause(v), gadget: id => gadget(id), skill: id => skill(id), retry: () => { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } begin(S.l.id); },
+  menu: () => { if (team) return partyClose(); if (paused) { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } } leave(menu); }, pause: v => { chat.close(); pause(v); }, gadget: id => gadget(id), skill: id => skill(id), retry: () => { pause(false); if (tower.items.length || foes.manState !== 'sleep') { save.stars = 0; store(); } begin(S.l.id); },
   gad: id => save.gad[id] < gadgetMax(id, save.up) ? pay(GADGETS[id].cost, () => save.gad[id]++) : (Sound.play('no', 1), false),
   hat: id => { if (id && !save.hats[id]) { if (!pay(HATS[id].cost, () => { save.hats[id] = 1; })) return false; } else Sound.play('tap', 1); save.hat = save.hat === id ? '' : id; wear(save.hat); store(); party = 1.6; return true; }, grab: () => { input.grabQ = .18; Sound.unlock(); },
   gift: (k, n) => { if (k === 'coins') save.coins = Math.min(9999999, save.coins + n); else save.extra = Math.min(200, (save.extra || 0) + n); store(); Sound.play('buy', 1); party = 1.6; },

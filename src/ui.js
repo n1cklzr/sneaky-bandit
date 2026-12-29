@@ -25,7 +25,7 @@ const nope = b => { b.classList.remove('nope'); void b.offsetWidth; b.classList.
 export class UI {
   constructor(save) {
     this.save = save; this.on = {}; this.c = {}; this.sel = null; document.title = NAME; $('mlogo').innerHTML = LOGO;
-    $('dogI').innerHTML = I.dog; $('ownI').innerHTML = I.owner; $('home').innerHTML = I.home + '<b></b>'; $('mute').innerHTML = save.mute ? I.off : I.on; $('pauseB').innerHTML = I.pause; $('gear').innerHTML = I.gear;
+    $('dogI').innerHTML = I.dog; $('ownI').innerHTML = I.owner; $('home').innerHTML = I.home + '<b></b>'; $('mute').innerHTML = save.mute ? I.off : I.on; $('pauseB').innerHTML = I.pause; $('gear').innerHTML = I.gear; $('chatB').innerHTML = I.chat;
     const click = (id, f) => $(id).addEventListener('click', () => { $(id).blur(); f(); }), press = (el, f) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); });
     click('pauseB', () => this.on.pause(true)); click('resume', () => this.on.pause(false)); click('retry', () => this.on.retry()); click('quit', () => this.on.menu()); click('mute', () => { $('mute').innerHTML = this.on.mute() ? I.off : I.on; });
     for (const b of ['gear', 'pset']) click(b, () => { this.on.sound('tap', 1); this.sheet('set'); });
